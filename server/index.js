@@ -5,6 +5,7 @@ import express from 'express';
 import {
   BACKUPS_DIR,
   DB_PATH,
+  IS_VERCEL,
   UPLOADS_DIR,
   db,
   generateUniqueTicketCode,
@@ -795,6 +796,10 @@ app.post('/api/upload', (req, res) => {
     const outName = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${
       safeBase || 'foto'
     }.${ext}`;
+
+    if (IS_VERCEL && buffer.length <= 2 * 1024 * 1024) {
+      return res.status(201).json({ url: dataUrl });
+    }
 
     fs.writeFileSync(path.join(UPLOADS_DIR, outName), buffer);
     return res.status(201).json({ url: `/uploads/${outName}` });
@@ -1974,7 +1979,7 @@ app.post('/api/threads/:id/messages', (req, res) => {
 /* ==================== PRODUCTION STATIC FRONTEND ==================== */
 
 const distDir = path.resolve(process.cwd(), 'dist');
-if (fs.existsSync(distDir)) {
+if (!IS_VERCEL && fs.existsSync(distDir)) {
   app.use(express.static(distDir));
   app.use((req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
@@ -1989,6 +1994,10 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Terjadi kesalahan pada server JASA KARTA.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`JASA KARTA Backend API running on http://localhost:${PORT}`);
-});
+if (!IS_VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`JASA KARTA Backend API running on http://localhost:${PORT}`);
+  });
+}
+
+export default app;
