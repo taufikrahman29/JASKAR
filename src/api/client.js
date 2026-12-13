@@ -1,0 +1,180 @@
+async function request(path, options = {}) {
+  const res = await fetch(path, {
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export const api = {
+  getStats: () => request('/api/stats'),
+  getAdmins: () => request('/api/admins'),
+  getPublicReviews: () => request('/api/reviews/public'),
+
+  // Auth
+  getMe: () => request('/api/auth/me'),
+  login: (username, password) =>
+    request('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  logout: () => request('/api/auth/logout', { method: 'POST' }),
+
+  // Upload
+  uploadPhoto: (filename, dataUrl) =>
+    request('/api/upload', {
+      method: 'POST',
+      body: JSON.stringify({ filename, dataUrl }),
+    }),
+
+  // Orders & Tracking
+  getOrders: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.status && params.status !== 'Semua') qs.set('status', params.status);
+    if (params.ticket) qs.set('ticket', params.ticket);
+    if (params.date) qs.set('date', params.date);
+    const str = qs.toString();
+    return request(`/api/orders${str ? `?${str}` : ''}`);
+  },
+  trackOrder: (ticketCode) =>
+    request(`/api/orders/track/${encodeURIComponent(ticketCode)}`),
+  createOrder: (payload) =>
+    request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  cancelOrder: (orderId) =>
+    request(`/api/orders/${orderId}/cancel`, { method: 'PATCH' }),
+
+  // Reviews
+  submitReview: (payload) =>
+    request('/api/reviews', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Notifications & Inbox
+  getNotifications: () => request('/api/notifications'),
+  readAllNotifications: () =>
+    request('/api/notifications/read-all', { method: 'PATCH' }),
+  readNotification: (id) =>
+    request(`/api/notifications/${id}/read`, { method: 'PATCH' }),
+
+  getThreads: () => request('/api/threads'),
+  readAllThreads: () => request('/api/threads/read-all', { method: 'PATCH' }),
+  readThread: (id) => request(`/api/threads/${id}/read`, { method: 'PATCH' }),
+  sendThreadMessage: (id, text) =>
+    request(`/api/threads/${id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+
+  // Admin
+  getAdminDashboard: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.status && params.status !== 'Semua') qs.set('status', params.status);
+    if (params.ticket) qs.set('ticket', params.ticket);
+    if (params.date) qs.set('date', params.date);
+    if (params.reviewRating && params.reviewRating !== 'Semua') {
+      qs.set('reviewRating', params.reviewRating);
+    }
+    if (params.reviewMember && params.reviewMember !== 'Semua') {
+      qs.set('reviewMember', params.reviewMember);
+    }
+    if (params.reviewPackage && params.reviewPackage !== 'Semua') {
+      qs.set('reviewPackage', params.reviewPackage);
+    }
+    if (params.reviewTicket) qs.set('reviewTicket', params.reviewTicket);
+    const str = qs.toString();
+    return request(`/api/admin/dashboard${str ? `?${str}` : ''}`);
+  },
+  requestMembers: (orderId, memberIds, note = '') =>
+    request(`/api/admin/orders/${orderId}/request-member`, {
+      method: 'POST',
+      body: JSON.stringify({ memberIds, note }),
+    }),
+  assignMember: (orderId, memberId) =>
+    request(`/api/admin/orders/${orderId}/assign`, {
+      method: 'POST',
+      body: JSON.stringify({ memberId }),
+    }),
+  updateOrderStatus: (orderId, payload) =>
+    request(`/api/admin/orders/${orderId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  createMember: (payload) =>
+    request('/api/admin/members', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateMemberStatus: (memberId, statusAvail) =>
+    request(`/api/admin/members/${memberId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ statusAvail }),
+    }),
+  moderateReview: (reviewId, payload) =>
+    request(`/api/admin/reviews/${reviewId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  addServiceRating: (payload) =>
+    request('/api/admin/service-ratings', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateServiceRating: (id, payload) =>
+    request(`/api/admin/service-ratings/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteServiceRating: (id) =>
+    request(`/api/admin/service-ratings/${id}`, {
+      method: 'DELETE',
+    }),
+  askAdminBot: (message) =>
+    request('/api/admin/bot', {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
+  updateBotConfig: (payload) =>
+    request('/api/admin/bot/config', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  setDutyAdmin: (adminId) =>
+    request('/api/admin/duty-admin', {
+      method: 'PATCH',
+      body: JSON.stringify({ adminId }),
+    }),
+  createBackup: () => request('/api/admin/backup', { method: 'POST' }),
+
+  // Customer Bot
+  getBotConfig: () => request('/api/bot/config'),
+  askCustomerBot: (message) =>
+    request('/api/bot/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
+
+  // Member
+  getMemberDashboard: () => request('/api/member/dashboard'),
+  toggleMyAvailability: (available) =>
+    request('/api/member/availability', {
+      method: 'PATCH',
+      body: JSON.stringify({ available }),
+    }),
+  respondToRequest: (orderId, response, note = '') =>
+    request(`/api/member/requests/${orderId}/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ response, note }),
+    }),
+};

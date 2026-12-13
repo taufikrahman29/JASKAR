@@ -1,0 +1,1051 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Check,
+  Clock,
+  Copy,
+  FileText,
+  ImagePlus,
+  Loader2,
+  MapPin,
+  MessageCircle,
+  Navigation,
+  Phone,
+  Receipt,
+  ShieldCheck,
+  Sparkles,
+  Ticket,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
+import { api } from '../api/client';
+import {
+  primeVoiceEngine,
+  speakOrderSuccessVoice,
+  stopVoiceNotification,
+} from '../utils/voiceNotification';
+import {
+  ADMIN_CONTACTS,
+  CATEGORY_FILTERS,
+  SERVICES,
+  VILLAGES,
+} from '../data/mockData';
+
+const TIME_SLOTS = [
+  '08:00 WIB',
+  '10:00 WIB',
+  '13:00 WIB',
+  '15:00 WIB',
+  '17:00 WIB',
+  '19:00 WIB',
+];
+
+function getTodayDateISO() {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function formatReadableDate(dateIso) {
+  if (!dateIso) return '-';
+  try {
+    const [y, m, d] = dateIso.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  } catch {
+    return dateIso;
+  }
+}
+
+function formatShortDate(dateIso) {
+  if (!dateIso) return '-';
+  try {
+    const [y, m, d] = dateIso.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return dateIso;
+  }
+}
+
+export default function PemesananAkunPage({
+  initialCategory,
+  initialServiceId,
+  initialVariantId,
+  defaultProfile,
+  defaultVillage,
+  admins,
+  onBack,
+  onBookingCreated,
+  onViewOrderDetail,
+  onNotifyToast,
+}) {
+  const categories = useMemo(
+    () => CATEGORY_FILTERS.filter((c) => c !== 'Semua Layanan'),
+    []
+  );
+
+  const initialService = useMemo(() => {
+    if (initialServiceId) {
+      return SERVICES.find((s) => s.id === initialServiceId) || SERVICES[0];
+    }
+    if (initialCategory && initialCategory !== 'Semua Layanan') {
+      return (
+        SERVICES.find((s) => s.category === initialCategory) || SERVICES[0]
+      );
+    }
+    return SERVICES[0];
+  }, [initialCategory, initialServiceId]);
+
+  const [step, setStep] = useState(1);
+  const [fullName, setFullName] = useState(
+    defaultProfile?.name && defaultProfile.name !== 'Warga Kecamatan Cikancung!'
+      ? defaultProfile.name
+      : ''
+  );
+  const [whatsapp, setWhatsapp] = useState(defaultProfile?.phone || '');
+  const [village, setVillage] = useState(defaultVillage || VILLAGES[0]);
+  const [address, setAddress] = useState(defaultProfile?.address || '');
+  const [destination, setDestination] = useState('');
+  const [category, setCategory] = useState(
+    initialService?.category || categories[0]
+  );
+
+  const packagesForCategory = useMemo(() => {
+    const list = [];
+    SERVICES.filter((s) => s.category === category).forEach((srv) => {
+      srv.variants.forEach((v) => {
+        list.push({
+          id: v.id,
+          label: `${srv.name} — ${v.name}`,
+          serviceId: srv.id,
+          serviceName: srv.name,
+          variantName: v.name,
+          eta: v.eta,
+        });
+      });
+    });
+    return list;
+  }, [category]);
+
+  const [selectedPackageId, setSelectedPackageId] = useState(() => {
+    if (initialVariantId) return initialVariantId;
+    return initialService?.variants?.[0]?.id || '';
+  });
+
+  const activePackage = useMemo(() => {
+    return (
+      packagesForCategory.find((p) => p.id === selectedPackageId) ||
+      packagesForCategory[0] ||
+      null
+    );
+  }, [packagesForCategory, selectedPackageId]);
+
+  const todayISO = useMemo(() => getTodayDateISO(), []);
+  const [serviceDate, setServiceDate] = useState(todayISO);
+  const [serviceTime, setServiceTime] = useState(TIME_SLOTS[2]);
+  const [customTime, setCustomTime] = useState('');
+  const [description, setDescription] = useState('');
+  const [notes, setNotes] = useState('');
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoName, setPhotoName] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
+
+  const [liveAdmins, setLiveAdmins] = useState(null);
+  const adminList =
+    liveAdmins && liveAdmins.length > 0
+      ? liveAdmins
+      : admins && admins.length > 0
+      ? admins
+      : ADMIN_CONTACTS;
+
+  const activeDutyAdmin = useMemo(
+    () => adminList.find((a) => a.isActiveDuty) || adminList[0],
+    [adminList]
+  );
+
+  useEffect(() => {
+    api
+      .getAdmins()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) setLiveAdmins(list);
+      })
+      .catch(() => {});
+  }, []);
+
+  const [touched, setTouched] = useState({});
+  const [stepAttempted, setStepAttempted] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [copiedTicket, setCopiedTicket] = useState(false);
+
+  const fileInputRef = useRef(null);
+  const spokenTicketRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      stopVoiceNotification();
+    };
+  }, []);
+
+  const effectiveTime =
+    serviceTime === 'custom'
+      ? customTime
+        ? `${customTime} WIB`
+        : ''
+      : serviceTime;
+
+  const errors = useMemo(() => {
+    const errs = {};
+    if (!fullName.trim() || fullName.trim().length < 2) {
+      errs.fullName = 'Masukkan nama lengkap Anda (minimal 2 huruf).';
+    }
+    const digits = whatsapp.replace(/\D/g, '');
+    if (!digits || digits.length < 10 || digits.length > 15) {
+      errs.whatsapp = 'Nomor WhatsApp harus 10–15 digit (misal 08xxxxxxxxxx).';
+    }
+    if (!address.trim() || address.trim().length < 6) {
+      errs.address = 'Lengkapi alamat lengkap / titik jemput Anda.';
+    }
+    if (!destination.trim() || destination.trim().length < 4) {
+      errs.destination = 'Masukkan tujuan pengantaran layanan (kemana).';
+    }
+    if (!category) errs.category = 'Pilih kategori layanan.';
+    if (!activePackage) errs.packageId = 'Pilih paket layanan.';
+    if (!serviceDate) errs.serviceDate = 'Pilih tanggal layanan.';
+    if (!effectiveTime) errs.serviceTime = 'Pilih waktu yang diinginkan.';
+    if (!description.trim() || description.trim().length < 5) {
+      errs.description = 'Jelaskan kebutuhan layanan Anda minimal 5 karakter.';
+    }
+    return errs;
+  }, [
+    fullName,
+    whatsapp,
+    address,
+    destination,
+    category,
+    activePackage,
+    serviceDate,
+    effectiveTime,
+    description,
+  ]);
+
+  const step1Valid =
+    !errors.fullName &&
+    !errors.whatsapp &&
+    !errors.address &&
+    !errors.destination;
+  const step2Valid =
+    !errors.category &&
+    !errors.packageId &&
+    !errors.serviceDate &&
+    !errors.serviceTime;
+  const allValid = step1Valid && step2Valid && !errors.description;
+
+  const showError = (field, stepNum) =>
+    (touched[field] || stepAttempted[stepNum]) && errors[field];
+
+  const handleCategoryChange = (newCat) => {
+    setCategory(newCat);
+    const firstSrv = SERVICES.find((s) => s.category === newCat);
+    setSelectedPackageId(firstSrv?.variants?.[0]?.id || '');
+  };
+
+  const processFile = (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPhotoPreview(String(reader.result || ''));
+      setPhotoName(file.name);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePhotoUpload = (e) => {
+    processFile(e.target.files?.[0]);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    processFile(e.dataTransfer.files?.[0]);
+  };
+
+  const handleRemovePhoto = () => {
+    setPhotoPreview('');
+    setPhotoName('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const selectedAdmin = activeDutyAdmin;
+
+  const buildDutyAdminWaUrl = (ord) => {
+    const waTarget = ord?.adminWa || activeDutyAdmin?.waNumber || '6285320048332';
+    const text = [
+      'PEMESANAN BARU — JASA KARTA',
+      `Nomor Tiket: ${ord.ticketCode}`,
+      '',
+      `Nama: ${ord.customerName}`,
+      `WhatsApp: ${ord.customerWa}`,
+      `Paket: ${ord.packageLabel}`,
+      `Lokasi Jemput: ${ord.village} — ${ord.address}`,
+      `Tujuan Pengantaran: ${ord.destination || '-'}`,
+      `Tanggal: ${ord.scheduleDate}`,
+      `Waktu: ${ord.scheduleTime}`,
+      `Keperluan: ${ord.description}`,
+      `Status: MENUNGGU KONFIRMASI ADMIN`,
+      '',
+      'Mohon periksa pesanan dan arahkan anggota yang bersedia untuk menangani layanan ini.',
+    ].join('\n');
+    return `https://wa.me/${waTarget}?text=${encodeURIComponent(text)}`;
+  };
+
+  const handleNextStep = () => {
+    if (step === 1) {
+      setStepAttempted((s) => ({ ...s, 1: true }));
+      if (!step1Valid) return;
+      setStep(2);
+    } else if (step === 2) {
+      setStepAttempted((s) => ({ ...s, 2: true }));
+      if (!step2Valid) return;
+      setStep(3);
+    }
+  };
+
+  const triggerSuccessVoice = () => {
+    speakOrderSuccessVoice({
+      onError: (msg) => {
+        onNotifyToast?.(msg);
+      },
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setStepAttempted({ 1: true, 2: true, 3: true });
+    setSubmitError('');
+    if (!allValid || isSubmitting) return;
+
+    // Unlock TTS inside synchronous user gesture for iOS/Android compatibility
+    primeVoiceEngine();
+    setIsSubmitting(true);
+    try {
+      let uploadedPhotoUrl = '';
+      if (photoPreview) {
+        const up = await api.uploadPhoto(photoName || 'lampiran.jpg', photoPreview);
+        uploadedPhotoUrl = up.url;
+      }
+
+      const created = await api.createOrder({
+        customerName: fullName.trim(),
+        customerWa: whatsapp.trim(),
+        serviceId: activePackage.serviceId,
+        serviceName: activePackage.serviceName,
+        category,
+        packageId: activePackage.id,
+        packageLabel: activePackage.variantName,
+        village,
+        address: address.trim(),
+        destination: destination.trim(),
+        scheduleDate: serviceDate,
+        scheduleTime: effectiveTime,
+        description: description.trim(),
+        notes: notes.trim(),
+        photoUrl: uploadedPhotoUrl,
+        preferredAdminId: selectedAdmin.id,
+      });
+
+      onBookingCreated(created);
+      setConfirmedOrder(created);
+
+      // Play Sundanese Voice Notification strictly once per saved transaction
+      if (created?.ticketCode && spokenTicketRef.current !== created.ticketCode) {
+        spokenTicketRef.current = created.ticketCode;
+        triggerSuccessVoice();
+      }
+    } catch (err) {
+      setSubmitError(err.message || 'Gagal mengirim pemesanan. Coba lagi.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCopyTicket = async (code) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedTicket(true);
+      onNotifyToast?.(`Nomor tiket ${code} disalin!`);
+      window.setTimeout(() => setCopiedTicket(false), 2000);
+    } catch {
+      onNotifyToast?.(`Nomor tiket Anda: ${code}`);
+    }
+  };
+
+  const handleResetNewBooking = () => {
+    stopVoiceNotification();
+    setStep(1);
+    setDestination('');
+    setDescription('');
+    setNotes('');
+    handleRemovePhoto();
+    setTouched({});
+    setStepAttempted({});
+    setSubmitError('');
+    setConfirmedOrder(null);
+  };
+
+  if (confirmedOrder) {
+    return createPortal(
+      <div
+        className="popup-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Konfirmasi Pemesanan Berhasil"
+      >
+        <div className="popup-dialog">
+          <button
+            type="button"
+            className="popup-close-x"
+            onClick={handleResetNewBooking}
+            aria-label="Tutup pop up"
+          >
+            <X size={16} />
+          </button>
+
+          <div className="popup-check-stage" aria-hidden="true">
+            <span className="popup-pulse-ring" />
+            <span className="popup-spark s1" />
+            <span className="popup-spark s2" />
+            <span className="popup-spark s3" />
+            <span className="popup-spark s4" />
+            <div className="popup-check-circle">
+              <svg
+                className="popup-check-svg"
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+              >
+                <path
+                  d="M5 12.5L9.5 17L19 7.5"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexWrap: 'wrap',
+              gap: 6,
+              marginBottom: 6,
+            }}
+          >
+            <span className="ticket-pill" style={{ marginBottom: 0 }}>
+              <Ticket size={13} />
+              <span>{confirmedOrder.ticketCode}</span>
+            </span>
+            <button
+              type="button"
+              className="copy-ticket-btn"
+              onClick={() => handleCopyTicket(confirmedOrder.ticketCode)}
+            >
+              {copiedTicket ? <Check size={12} /> : <Copy size={12} />}
+              <span>{copiedTicket ? 'Disalin' : 'Salin Tiket'}</span>
+            </button>
+          </div>
+
+          <h2 className="booking-success-title">PESANAN BERHASIL!</h2>
+          <p className="booking-success-desc">
+            Pesanan <strong>{confirmedOrder.customerName}</strong> tersimpan dan
+            sedang <strong>menunggu konfirmasi admin</strong>.
+          </p>
+
+          <div
+            className="booking-summary-box"
+            style={{ textAlign: 'left', marginTop: 10, marginBottom: 10 }}
+          >
+            <div className="summary-row">
+              <span>Status</span>
+              <strong style={{ color: '#1D4ED8' }}>
+                {confirmedOrder.status}
+              </strong>
+            </div>
+            <div className="summary-row">
+              <span>Paket</span>
+              <strong>{confirmedOrder.packageLabel}</strong>
+            </div>
+            <div className="summary-row">
+              <span>Jadwal</span>
+              <strong>
+                {formatShortDate(confirmedOrder.scheduleDate)} •{' '}
+                {confirmedOrder.scheduleTime}
+              </strong>
+            </div>
+            <div className="summary-row">
+              <span>Lokasi Jemput</span>
+              <strong>
+                {confirmedOrder.village} — {confirmedOrder.address}
+              </strong>
+            </div>
+            {confirmedOrder.destination && (
+              <div className="summary-row">
+                <span>Tujuan Pengantaran</span>
+                <strong>{confirmedOrder.destination}</strong>
+              </div>
+            )}
+            <div className="summary-row">
+              <span>Admin Penanggung Jawab</span>
+              <strong>{confirmedOrder.adminName}</strong>
+            </div>
+          </div>
+
+          <div className="popup-footer-btns">
+            <a
+              href={buildDutyAdminWaUrl(confirmedOrder)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="wa-submit-btn"
+              style={{ padding: '10px 12px', fontSize: 12.5, textDecoration: 'none' }}
+            >
+              <MessageCircle size={15} />
+              <span>Kirim ke WA {confirmedOrder.adminName}</span>
+            </a>
+            <button
+              type="button"
+              className="primary-btn"
+              style={{ padding: '10px 12px', fontSize: 12.5 }}
+              onClick={() => onViewOrderDetail(confirmedOrder)}
+            >
+              Lihat Detail Pesanan
+            </button>
+            <button
+              type="button"
+              className="secondary-btn"
+              style={{ padding: '9px 12px', fontSize: 12.5 }}
+              onClick={handleResetNewBooking}
+            >
+              Buat Pemesanan Baru
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  }
+
+  return (
+    <section className="booking-page" aria-label="Halaman Pemesanan Interaktif">
+      {/* Header Bar */}
+      <div className="booking-hero-bar">
+        <button
+          type="button"
+          className="booking-back-btn"
+          onClick={onBack}
+          aria-label="Kembali"
+        >
+          <ArrowLeft size={18} />
+        </button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="booking-hero-eyebrow">SISTEM BOOKING JASA KARTA</div>
+          <h1 className="booking-hero-title">Formulir Pemesanan Layanan</h1>
+        </div>
+        <div className="ticket-badge-box">
+          <Ticket size={14} color="#FBBF24" />
+          <span>Tiket Otomatis</span>
+        </div>
+      </div>
+
+      {/* Progress Stepper */}
+      <div className="booking-stepper" role="tablist" aria-label="Tahap Pemesanan">
+        {[
+          { num: 1, label: 'Identitas & Lokasi' },
+          { num: 2, label: 'Layanan & Jadwal' },
+          { num: 3, label: 'Keperluan & Kirim' },
+        ].map((item) => {
+          const active = step === item.num;
+          const done = step > item.num;
+          return (
+            <button
+              key={item.num}
+              type="button"
+              className={`stepper-item ${active ? 'active' : ''} ${
+                done ? 'done' : ''
+              }`}
+              onClick={() => {
+                if (item.num < step) setStep(item.num);
+              }}
+            >
+              <span className="stepper-circle">
+                {done ? <Check size={12} /> : item.num}
+              </span>
+              <span className="stepper-label">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <form className="booking-form-wrap" onSubmit={handleSubmit} noValidate>
+        {/* STEP 1: IDENTITAS & LOKASI */}
+        {step === 1 && (
+          <div className="booking-card page-enter">
+            <div className="booking-card-head">
+              <User size={16} color="#0C2F75" />
+              <span>1. Identitas & Lokasi Pemesan</span>
+            </div>
+
+            <div className="floating-field">
+              <User size={15} className="floating-icon" color="#64748B" />
+              <input
+                id="bk-name"
+                type="text"
+                className={`form-control floating-input ${
+                  showError('fullName', 1) ? 'is-invalid' : ''
+                }`}
+                placeholder="Masukkan nama lengkap Anda."
+                value={fullName}
+                onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+              <label htmlFor="bk-name" className="floating-label">
+                Nama Lengkap *
+              </label>
+              {showError('fullName', 1) && (
+                <div className="field-error">{errors.fullName}</div>
+              )}
+            </div>
+
+            <div className="floating-field">
+              <Phone size={15} className="floating-icon" color="#64748B" />
+              <input
+                id="bk-wa"
+                type="tel"
+                inputMode="tel"
+                className={`form-control floating-input ${
+                  showError('whatsapp', 1) ? 'is-invalid' : ''
+                }`}
+                placeholder="08xxxxxxxxxx"
+                value={whatsapp}
+                onBlur={() => setTouched((t) => ({ ...t, whatsapp: true }))}
+                onChange={(e) => setWhatsapp(e.target.value)}
+              />
+              <label htmlFor="bk-wa" className="floating-label">
+                Nomor WhatsApp *
+              </label>
+              {showError('whatsapp', 1) && (
+                <div className="field-error">{errors.whatsapp}</div>
+              )}
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="bk-village">
+                Desa & Kecamatan *
+              </label>
+              <select
+                id="bk-village"
+                className="form-control"
+                value={village}
+                onChange={(e) => setVillage(e.target.value)}
+              >
+                {VILLAGES.map((v) => (
+                  <option key={v} value={v}>
+                    {v} — Kec. Cikancung
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="floating-field" style={{ marginBottom: 14 }}>
+              <MapPin size={15} className="floating-icon" color="#F59E0B" />
+              <input
+                id="bk-address"
+                type="text"
+                className={`form-control floating-input ${
+                  showError('address', 1) ? 'is-invalid' : ''
+                }`}
+                placeholder="Desa, Kecamatan, dan alamat lengkap titik jemput."
+                value={address}
+                onBlur={() => setTouched((t) => ({ ...t, address: true }))}
+                onChange={(e) => setAddress(e.target.value)}
+              />
+              <label htmlFor="bk-address" className="floating-label">
+                Alamat Lengkap / Titik Jemput *
+              </label>
+              {showError('address', 1) && (
+                <div className="field-error">{errors.address}</div>
+              )}
+            </div>
+
+            <div className="floating-field" style={{ marginBottom: 14 }}>
+              <Navigation size={15} className="floating-icon" color="#0B63F6" />
+              <input
+                id="bk-destination"
+                type="text"
+                className={`form-control floating-input ${
+                  showError('destination', 1) ? 'is-invalid' : ''
+                }`}
+                placeholder="Contoh: Pasar Cikancung / Stasiun Cicalengka / Alamat tujuan..."
+                value={destination}
+                onBlur={() => setTouched((t) => ({ ...t, destination: true }))}
+                onChange={(e) => setDestination(e.target.value)}
+              />
+              <label htmlFor="bk-destination" className="floating-label">
+                Pengantaran / Tujuan Kemana *
+              </label>
+              {showError('destination', 1) && (
+                <div className="field-error">{errors.destination}</div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={handleNextStep}
+            >
+              <span>Lanjut ke Layanan & Jadwal</span>
+              <ArrowRight size={16} />
+            </button>
+          </div>
+        )}
+
+        {/* STEP 2: LAYANAN & JADWAL */}
+        {step === 2 && (
+          <div className="booking-card page-enter">
+            <div className="booking-card-head">
+              <Sparkles size={16} color="#0B63F6" />
+              <span>2. Pilihan Layanan & Waktu</span>
+            </div>
+
+            <div className="booking-two-col">
+              <div className="form-group">
+                <label className="form-label" htmlFor="bk-category">
+                  Kategori Layanan *
+                </label>
+                <select
+                  id="bk-category"
+                  className="form-control"
+                  value={category}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
+                >
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="bk-package">
+                  Pilihan Paket Layanan *
+                </label>
+                <select
+                  id="bk-package"
+                  className="form-control"
+                  value={activePackage?.id || ''}
+                  onChange={(e) => setSelectedPackageId(e.target.value)}
+                >
+                  {packagesForCategory.map((pkg) => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="floating-field">
+              <Calendar size={15} className="floating-icon" color="#0B63F6" />
+              <input
+                id="bk-date"
+                type="date"
+                min={todayISO}
+                className={`form-control floating-input ${
+                  showError('serviceDate', 2) ? 'is-invalid' : ''
+                }`}
+                placeholder="Pilih tanggal layanan."
+                value={serviceDate}
+                onChange={(e) => setServiceDate(e.target.value)}
+              />
+              <label htmlFor="bk-date" className="floating-label">
+                Tanggal Layanan *
+              </label>
+              {showError('serviceDate', 2) && (
+                <div className="field-error">{errors.serviceDate}</div>
+              )}
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">
+                Waktu Layanan (Pilih waktu yang diinginkan) *
+              </label>
+              <div className="time-chip-grid">
+                {TIME_SLOTS.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    className={`time-chip ${
+                      serviceTime === slot ? 'active' : ''
+                    }`}
+                    onClick={() => setServiceTime(slot)}
+                  >
+                    <Clock size={12} />
+                    <span>{slot}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`time-chip ${
+                    serviceTime === 'custom' ? 'active' : ''
+                  }`}
+                  onClick={() => setServiceTime('custom')}
+                >
+                  <Clock size={12} />
+                  <span>Jam Khusus</span>
+                </button>
+              </div>
+
+              {serviceTime === 'custom' && (
+                <input
+                  type="time"
+                  aria-label="Pilih waktu khusus"
+                  className="form-control"
+                  style={{ marginTop: 8 }}
+                  value={customTime}
+                  onChange={(e) => setCustomTime(e.target.value)}
+                />
+              )}
+              {showError('serviceTime', 2) && (
+                <div className="field-error">{errors.serviceTime}</div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="secondary-btn"
+                style={{ width: '36%' }}
+                onClick={() => setStep(1)}
+              >
+                Kembali
+              </button>
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={handleNextStep}
+              >
+                <span>Lanjut ke Konfirmasi</span>
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 3: KEPERLUAN, UPLOAD DRAG-DROP & KONFIRMASI */}
+        {step === 3 && (
+          <div className="page-enter" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="booking-card">
+              <div className="booking-card-head">
+                <FileText size={16} color="#059669" />
+                <span>3. Keperluan & Lampiran Foto</span>
+              </div>
+
+              <div className="floating-field">
+                <textarea
+                  id="bk-desc"
+                  rows={3}
+                  className={`form-control floating-input no-icon ${
+                    showError('description', 3) ? 'is-invalid' : ''
+                  }`}
+                  placeholder="Jelaskan kebutuhan layanan Anda."
+                  value={description}
+                  onBlur={() => setTouched((t) => ({ ...t, description: true }))}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+                <label htmlFor="bk-desc" className="floating-label no-icon">
+                  Keperluan / Deskripsi Permintaan *
+                </label>
+                {showError('description', 3) && (
+                  <div className="field-error">{errors.description}</div>
+                )}
+              </div>
+
+              <div className="floating-field">
+                <input
+                  id="bk-notes"
+                  type="text"
+                  className="form-control floating-input no-icon"
+                  placeholder="Catatan tambahan (opsional)"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+                <label htmlFor="bk-notes" className="floating-label no-icon">
+                  Catatan Tambahan (Opsional)
+                </label>
+              </div>
+
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">
+                  Upload Foto Pendukung (Drag & Drop atau Klik)
+                </label>
+                {!photoPreview ? (
+                  <button
+                    type="button"
+                    className={`upload-dropzone ${isDragging ? 'dragging' : ''}`}
+                    onClick={() => fileInputRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
+                  >
+                    <ImagePlus size={22} color="#0B63F6" />
+                    <span className="upload-title">
+                      Seret foto ke sini atau klik untuk unggah
+                    </span>
+                    <span className="upload-sub">JPG, PNG, WebP (Maks 5 MB)</span>
+                  </button>
+                ) : (
+                  <div className="upload-preview-card">
+                    <img
+                      src={photoPreview}
+                      alt="Preview lampiran pemesanan"
+                      className="upload-preview-img"
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="upload-filename">{photoName}</div>
+                      <div className="upload-sub">Siap diunggah ke server</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="upload-remove-btn"
+                      onClick={handleRemovePhoto}
+                      aria-label="Hapus foto"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  style={{ display: 'none' }}
+                />
+              </div>
+            </div>
+
+            {/* Ringkasan & Pilih Admin */}
+            <div className="booking-card booking-summary-card">
+              <div className="booking-card-head">
+                <Receipt size={16} color="#0C2F75" />
+                <span>Ringkasan Pemesanan</span>
+              </div>
+
+              <div className="booking-summary-box">
+                <div className="summary-row">
+                  <span>Nama Pelanggan</span>
+                  <strong>{fullName.trim()}</strong>
+                </div>
+                <div className="summary-row">
+                  <span>Nomor WhatsApp</span>
+                  <strong>{whatsapp.trim()}</strong>
+                </div>
+                <div className="summary-row">
+                  <span>Paket Layanan</span>
+                  <strong>{activePackage?.variantName || '-'}</strong>
+                </div>
+                <div className="summary-row">
+                  <span>Tanggal & Waktu</span>
+                  <strong>
+                    {formatReadableDate(serviceDate)}, {effectiveTime}
+                  </strong>
+                </div>
+                <div className="summary-row">
+                  <span>Lokasi Jemput</span>
+                  <strong>
+                    {village} — {address.trim()}
+                  </strong>
+                </div>
+                <div className="summary-row">
+                  <span>Tujuan Pengantaran</span>
+                  <strong>{destination.trim()}</strong>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">
+                  Admin Penanggung Jawab Hari Ini
+                </label>
+                <div className="admin-select-card active" style={{ cursor: 'default' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <ShieldCheck size={16} color="#0B63F6" />
+                    <div style={{ flex: 1 }}>
+                      <div className="admin-select-name">{selectedAdmin.name}</div>
+                      <div className="admin-select-phone">
+                        WA: {selectedAdmin.phoneDisplay} • Siap Menerima Pesanan
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {submitError && (
+                <div className="form-alert-banner">{submitError}</div>
+              )}
+
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  style={{ width: '32%' }}
+                  onClick={() => setStep(2)}
+                >
+                  Kembali
+                </button>
+                <button
+                  type="submit"
+                  className="wa-submit-btn"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 size={17} className="spin-icon" />
+                      <span>Menyimpan ke Database...</span>
+                    </>
+                  ) : (
+                    <span>KONFIRMASI PEMESANAN</span>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </form>
+    </section>
+  );
+}
