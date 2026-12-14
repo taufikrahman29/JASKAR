@@ -6,6 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const DATA_DIR = IS_VERCEL
   ? path.join('/tmp', 'jaskar-data')
+  : process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
   : path.resolve(process.cwd(), 'data');
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const BACKUPS_DIR = path.join(DATA_DIR, 'backups');

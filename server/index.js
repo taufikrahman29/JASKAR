@@ -1995,7 +1995,7 @@ app.use((err, _req, res, _next) => {
 });
 
 if (!IS_VERCEL) {
-  app.listen(PORT, () => {
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`JASA KARTA Backend API running on http://localhost:${PORT}`);
   });
 }
