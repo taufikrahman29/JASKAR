@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Clock,
   ClipboardCheck,
-  MessageCircle,
   Search,
   ShieldCheck,
   Star,
@@ -232,52 +231,6 @@ export default function HomepageExtras({
             </p>
           </div>
         )}
-      </section>
-
-      {/* Kontak Resmi Admin */}
-      <section className="section-block reveal-block" aria-label="Kontak Resmi Admin">
-        <div className="section-header">
-          <h3 className="section-title">Kontak Resmi Admin</h3>
-        </div>
-        <div className="admin-contact-grid">
-          {(admins || []).map((adm) => (
-            <div key={adm.id} className="admin-official-card">
-              <div className="admin-official-top">
-                <div className="admin-avatar-badge">
-                  {adm.name.charAt(0)}
-                </div>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="admin-official-name">{adm.name}</div>
-                  <div className="admin-official-label">{adm.role}</div>
-                  <div className="admin-availability-row">
-                    <span
-                      className={`avail-dot ${
-                        adm.isConnected ? 'connected' : 'standby'
-                      }`}
-                    />
-                    <span>
-                      {adm.isConnected
-                        ? 'Terhubung di sistem'
-                        : 'Siap dihubungi via WhatsApp'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <a
-                href={`https://wa.me/${adm.waNumber}?text=${encodeURIComponent(
-                  `Halo ${adm.name}, saya ingin berkonsultasi mengenai layanan JASA KARTA Cikancung.`
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="wa-mini-btn"
-                style={{ width: '100%', marginTop: 10 }}
-              >
-                <MessageCircle size={14} />
-                <span>Chat WhatsApp ({adm.phoneDisplay})</span>
-              </a>
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* Footer Profesional */}
