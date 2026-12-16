@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   Award,
-  CheckCircle2,
   Clock,
-  ClipboardCheck,
   Search,
   ShieldCheck,
   Star,
-  Ticket,
-  Users,
 } from 'lucide-react';
 import KarangTarunaLogo from './KarangTarunaLogo';
+import HowItWorksSection from './HowItWorksSection';
 
 function AnimatedCounter({ target }) {
   const [val, setVal] = useState(0);
@@ -108,59 +105,8 @@ export default function HomepageExtras({
         </div>
       </section>
 
-      {/* Cara Kerja Pemesanan */}
-      <section className="section-block reveal-block" aria-label="Cara Kerja Pemesanan">
-        <div className="section-header">
-          <h3 className="section-title">Cara Kerja Pemesanan</h3>
-          <button
-            type="button"
-            className="section-link"
-            onClick={onStartBooking}
-          >
-            Mulai Booking ›
-          </button>
-        </div>
-        <div className="howto-grid">
-          {[
-            {
-              step: '01',
-              title: 'Pilih Layanan & Isi Form',
-              desc: 'Tentukan paket, tanggal, jam, serta keperluan Anda.',
-              icon: ClipboardCheck,
-            },
-            {
-              step: '02',
-              title: 'Terima Nomor Tiket',
-              desc: 'Sistem membuat tiket unik & teruskan ke WhatsApp Admin.',
-              icon: Ticket,
-            },
-            {
-              step: '03',
-              title: 'Penugasan Anggota',
-              desc: 'Admin mengarahkan anggota yang bersedia & kirim infonya.',
-              icon: Users,
-            },
-            {
-              step: '04',
-              title: 'Selesai & Beri Ulasan',
-              desc: 'Lacak progres via tiket, lalu beri rating 1–5 bintang.',
-              icon: CheckCircle2,
-            },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.step} className="howto-card">
-                <div className="howto-top">
-                  <span className="howto-num">{item.step}</span>
-                  <Icon size={16} color="#0B63F6" />
-                </div>
-                <div className="howto-title">{item.title}</div>
-                <p className="howto-desc">{item.desc}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {/* Cara Kerja Pemesanan (Animated SaaS Timeline) */}
+      <HowItWorksSection onStartBooking={onStartBooking} />
 
       {/* Testimoni Pelanggan */}
       <section className="section-block reveal-block" aria-label="Testimoni Pelanggan">
