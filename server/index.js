@@ -248,11 +248,70 @@ function hydrateOrder(orderRow, includeInternal = false) {
     assignedMemberUnit: orderRow.assigned_member_unit,
     assignedMemberPhone: orderRow.assigned_member_phone,
     internalNotes: includeInternal ? orderRow.internal_notes : undefined,
+    paymentMethod: orderRow.payment_method || 'CASH',
+    paymentStatus: orderRow.payment_status || 'Belum Memilih Pembayaran',
+    quotedPrice: Number(orderRow.quoted_price || 0),
+    payment:
+      db
+        .prepare('SELECT * FROM payments WHERE ref_code = ? ORDER BY id DESC LIMIT 1')
+        .get(orderRow.ticket_code) || null,
     createdAt: orderRow.created_at,
     updatedAt: orderRow.updated_at,
     history,
     willingnessRequests: willingness,
     review: review || null,
+  };
+}
+
+function getPaymentConfig() {
+  const rows = db
+    .prepare(`SELECT key, value FROM bot_config WHERE key LIKE 'payment_%'`)
+    .all();
+  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return {
+    merchantName: map.payment_merchant_name || 'JASA KARTA CIKANCUNG',
+    qrisImageUrl: map.payment_qris_image_url || '',
+    qrisEnabled: map.payment_qris_enabled !== '0',
+    cashEnabled: map.payment_cash_enabled !== '0',
+  };
+}
+
+function hydrateCustomRequest(row) {
+  if (!row) return null;
+  let history = [];
+  try {
+    history = JSON.parse(row.history_json || '[]');
+  } catch {
+    history = [];
+  }
+  const payment =
+    db
+      .prepare('SELECT * FROM payments WHERE ref_code = ? ORDER BY id DESC LIMIT 1')
+      .get(row.request_code) || null;
+  return {
+    id: row.id,
+    requestCode: row.request_code,
+    customerName: row.customer_name,
+    customerWa: row.customer_wa,
+    serviceType: row.service_type,
+    description: row.description,
+    address: row.address,
+    scheduleDate: row.schedule_date,
+    scheduleTime: row.schedule_time,
+    budgetEstimate: row.budget_estimate || '',
+    photoUrl: row.photo_url || '',
+    status: row.status,
+    quotedPrice: Number(row.quoted_price || 0),
+    extraFee: Number(row.extra_fee || 0),
+    customerApproved: Boolean(row.customer_approved),
+    assignedMemberId: row.assigned_member_id || '',
+    assignedMemberName: row.assigned_member_name || '',
+    assignedMemberPhone: row.assigned_member_phone || '',
+    adminNote: row.admin_note || '',
+    history,
+    payment,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -947,6 +1006,10 @@ app.post('/api/orders', (req, res) => {
     notes = '',
     photoUrl = '',
     serviceDetails = {},
+    paymentMethod = 'CASH',
+    paymentProofUrl = '',
+    paidNominal = 0,
+    totalAmount = 0,
     preferredAdminId,
   } = req.body || {};
 
@@ -984,14 +1047,22 @@ app.post('/api/orders', (req, res) => {
     db.exec('BEGIN IMMEDIATE;');
     const ticketCode = generateUniqueTicketCode();
 
+    const chosenMethod = paymentMethod === 'QRIS' ? 'QRIS' : 'CASH';
+    const initialPayStatus =
+      chosenMethod === 'QRIS'
+        ? paymentProofUrl
+          ? 'Menunggu Verifikasi Admin'
+          : 'Menunggu Pembayaran'
+        : 'Menunggu Pembayaran Tunai';
+
     const result = db
       .prepare(
         `INSERT INTO orders (
           ticket_code, customer_name, customer_wa, service_id, service_name,
           category, package_id, package_label, village, address, destination, service_details_json,
           schedule_date, schedule_time, description, notes, photo_url,
-          status, admin_id, admin_name, admin_wa, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          status, admin_id, admin_name, admin_wa, payment_method, payment_status, quoted_price, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         ticketCode,
@@ -1015,9 +1086,35 @@ app.post('/api/orders', (req, res) => {
         adminRow?.id || 'adm-ridwan',
         adminRow?.display_name || 'Ridwan Nur Rohman',
         adminRow?.wa_number || '6285320048332',
+        chosenMethod,
+        initialPayStatus,
+        Number(totalAmount || 0),
         now,
         now
       );
+
+    const payCount = db.prepare('SELECT COUNT(*) AS cnt FROM payments').get().cnt + 1;
+    const payTxCode = `PAY-${ticketCode.replace('JK-', '')}-${String(payCount).padStart(2, '0')}`;
+    db.prepare(
+      `INSERT INTO payments (
+        tx_code, ref_type, ref_code, service_name, customer_name, customer_wa,
+        service_fee, total_amount, method, status, proof_url, paid_nominal, created_at, updated_at
+      ) VALUES (?, 'order', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      payTxCode,
+      ticketCode,
+      packageLabel.trim(),
+      customerName.trim(),
+      customerWa.trim(),
+      Number(totalAmount || 0),
+      Number(totalAmount || 0),
+      chosenMethod,
+      initialPayStatus,
+      String(paymentProofUrl || '').trim(),
+      Number(paidNominal || totalAmount || 0),
+      now,
+      now
+    );
 
     const orderId = Number(result.lastInsertRowid);
     db.prepare(
@@ -1225,6 +1322,35 @@ app.get('/api/admin/dashboard', requireRole('admin'), (req, res) => {
     totalMargin: ppobSuccessful.reduce((acc, t) => acc + Number(t.margin || 0), 0),
   };
 
+  const customRequests = db
+    .prepare('SELECT * FROM custom_requests ORDER BY id DESC LIMIT 100')
+    .all()
+    .map(hydrateCustomRequest);
+
+  const payments = db
+    .prepare('SELECT * FROM payments ORDER BY id DESC LIMIT 150')
+    .all();
+
+  const financeSummary = {
+    totalTransactions: payments.length,
+    qrisTotal: payments
+      .filter((p) => p.method === 'QRIS' && p.status === 'Lunas')
+      .reduce((acc, p) => acc + Number(p.total_amount || 0), 0),
+    cashTotal: payments
+      .filter((p) => p.method === 'CASH' && p.status === 'Lunas')
+      .reduce((acc, p) => acc + Number(p.total_amount || 0), 0),
+    totalRevenue: payments
+      .filter((p) => p.status === 'Lunas')
+      .reduce((acc, p) => acc + Number(p.total_amount || 0), 0),
+    unverifiedCount: payments.filter(
+      (p) =>
+        p.status === 'Menunggu Verifikasi Admin' ||
+        p.status === 'Menunggu Pembayaran' ||
+        p.status === 'Menunggu Konfirmasi Petugas'
+    ).length,
+    rejectedCount: payments.filter((p) => p.status === 'Pembayaran Ditolak').length,
+  };
+
   res.json({
     stats,
     orders: filteredRows.map((r) => hydrateOrder(r, true)),
@@ -1234,6 +1360,10 @@ app.get('/api/admin/dashboard', requireRole('admin'), (req, res) => {
     serviceRatings: satisfaction.manualRatings,
     ppobTransactions,
     ppobSummary,
+    customRequests,
+    payments,
+    paymentConfig: getPaymentConfig(),
+    financeSummary,
     botConfig: getBotConfig(),
     activeDutyAdminId: getActiveDutyAdminId(),
     dutyAdmins: getDutyAdminsWithStatus(),
@@ -1891,6 +2021,500 @@ app.patch('/api/admin/ppob/:id', requireRole('admin'), (req, res) => {
   );
 
   const updated = db.prepare('SELECT * FROM ppob_transactions WHERE id = ?').get(id);
+  return res.json(updated);
+});
+
+/* ==================== SISTEM JASA LAINNYA (CUSTOM REQUESTS) ==================== */
+
+app.get('/api/custom-requests', (req, res) => {
+  const { code } = req.query;
+  if (code) {
+    const row = db
+      .prepare('SELECT * FROM custom_requests WHERE UPPER(request_code) = ?')
+      .get(String(code).trim().toUpperCase());
+    return res.json(row ? [hydrateCustomRequest(row)] : []);
+  }
+  const rows = db
+    .prepare('SELECT * FROM custom_requests ORDER BY id DESC LIMIT 50')
+    .all()
+    .map(hydrateCustomRequest);
+  return res.json(rows);
+});
+
+app.post('/api/custom-requests', (req, res) => {
+  const {
+    customerName,
+    customerWa,
+    serviceType,
+    description,
+    address,
+    scheduleDate,
+    scheduleTime,
+    budgetEstimate = '',
+    photoUrl = '',
+  } = req.body || {};
+
+  if (
+    !customerName?.trim() ||
+    !customerWa?.trim() ||
+    !serviceType?.trim() ||
+    !description?.trim() ||
+    !address?.trim() ||
+    !scheduleDate?.trim() ||
+    !scheduleTime?.trim()
+  ) {
+    return res.status(400).json({ error: 'Seluruh kolom wajib Jasa Lainnya harus diisi.' });
+  }
+
+  const now = new Date().toISOString();
+  const d = new Date();
+  const yy = String(d.getFullYear()).slice(-2);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const seq = db.prepare('SELECT COUNT(*) AS cnt FROM custom_requests').get().cnt + 1;
+  const requestCode = `JKL-${yy}${mm}-${String(seq).padStart(4, '0')}`;
+
+  const initialHistory = [
+    {
+      status: 'Menunggu Konfirmasi Admin',
+      note: 'Permintaan Jasa Lainnya dikirim oleh customer.',
+      actor: customerName.trim(),
+      at: now,
+    },
+  ];
+
+  const result = db
+    .prepare(
+      `INSERT INTO custom_requests (
+        request_code, customer_name, customer_wa, service_type, description, address,
+        schedule_date, schedule_time, budget_estimate, photo_url, status, history_json, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu Konfirmasi Admin', ?, ?, ?)`
+    )
+    .run(
+      requestCode,
+      customerName.trim(),
+      customerWa.trim(),
+      serviceType.trim(),
+      description.trim(),
+      address.trim(),
+      scheduleDate.trim(),
+      scheduleTime.trim(),
+      String(budgetEstimate || '').trim(),
+      String(photoUrl || '').trim(),
+      JSON.stringify(initialHistory),
+      now,
+      now
+    );
+
+  addNotification(
+    `Permintaan Jasa Lainnya (${requestCode})`,
+    `${serviceType.trim()} oleh ${customerName.trim()} — Menunggu Konfirmasi Admin.`,
+    'pesanan',
+    requestCode
+  );
+
+  const created = db
+    .prepare('SELECT * FROM custom_requests WHERE id = ?')
+    .get(Number(result.lastInsertRowid));
+  return res.status(201).json(hydrateCustomRequest(created));
+});
+
+app.patch('/api/custom-requests/:id/customer-approve', (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM custom_requests WHERE id = ?').get(id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Permintaan tidak ditemukan.' });
+  }
+  const { approved } = req.body || {};
+  const now = new Date().toISOString();
+  let history = [];
+  try {
+    history = JSON.parse(existing.history_json || '[]');
+  } catch {
+    history = [];
+  }
+  const nextStatus = approved ? 'Pesanan Dikonfirmasi' : 'Ditolak atau Dibatalkan';
+  history.push({
+    status: nextStatus,
+    note: approved
+      ? `Customer menyetujui biaya Rp ${Number(
+          Number(existing.quoted_price || 0) + Number(existing.extra_fee || 0)
+        ).toLocaleString('id-ID')}.`
+      : 'Customer membatalkan permintaan.',
+    actor: existing.customer_name,
+    at: now,
+  });
+
+  db.prepare(
+    `UPDATE custom_requests SET customer_approved = ?, status = ?, history_json = ?, updated_at = ? WHERE id = ?`
+  ).run(approved ? 1 : 0, nextStatus, JSON.stringify(history), now, id);
+
+  addNotification(
+    `Persetujuan Customer (${existing.request_code})`,
+    `${existing.customer_name}: ${nextStatus}.`,
+    'pesanan',
+    existing.request_code
+  );
+
+  const updated = db.prepare('SELECT * FROM custom_requests WHERE id = ?').get(id);
+  return res.json(hydrateCustomRequest(updated));
+});
+
+app.patch('/api/admin/custom-requests/:id', requireRole('admin'), (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM custom_requests WHERE id = ?').get(id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Permintaan Jasa Lainnya tidak ditemukan.' });
+  }
+
+  const {
+    action,
+    status,
+    quotedPrice,
+    extraFee,
+    memberId,
+    adminNote,
+  } = req.body || {};
+
+  const now = new Date().toISOString();
+  let history = [];
+  try {
+    history = JSON.parse(existing.history_json || '[]');
+  } catch {
+    history = [];
+  }
+
+  let nextStatus = existing.status;
+  let nextQuoted =
+    quotedPrice !== undefined ? Math.max(0, Number(quotedPrice)) : Number(existing.quoted_price || 0);
+  let nextExtra =
+    extraFee !== undefined ? Math.max(0, Number(extraFee)) : Number(existing.extra_fee || 0);
+  let nextMemberId = existing.assigned_member_id || '';
+  let nextMemberName = existing.assigned_member_name || '';
+  let nextMemberPhone = existing.assigned_member_phone || '';
+  const nextNote = adminNote !== undefined ? String(adminNote).trim() : existing.admin_note;
+
+  if (action === 'approve') {
+    nextStatus = 'Disetujui Admin';
+  } else if (action === 'reject') {
+    nextStatus = 'Ditolak atau Dibatalkan';
+  } else if (action === 'request_info') {
+    nextStatus = 'Menunggu Informasi Customer';
+  } else if (action === 'assign') {
+    if (
+      existing.status === 'Menunggu Konfirmasi Admin' ||
+      existing.status === 'Ditolak atau Dibatalkan'
+    ) {
+      return res.status(400).json({
+        error: 'Permintaan harus disetujui admin terlebih dahulu sebelum menugaskan petugas.',
+      });
+    }
+    const mem = db
+      .prepare(`SELECT id, display_name, phone FROM users WHERE id = ? AND role = 'member'`)
+      .get(memberId);
+    if (!mem) {
+      return res.status(400).json({ error: 'Petugas tidak ditemukan di database.' });
+    }
+    nextMemberId = mem.id;
+    nextMemberName = mem.display_name;
+    nextMemberPhone = mem.phone;
+    nextStatus =
+      nextQuoted > 0 && !existing.customer_approved
+        ? 'Menunggu Persetujuan Customer'
+        : 'Menunggu Konfirmasi Petugas';
+  } else if (status) {
+    nextStatus = status;
+  }
+
+  history.push({
+    status: nextStatus,
+    note: nextNote || `Status diperbarui oleh ${req.user.display_name}.`,
+    actor: req.user.display_name,
+    at: now,
+  });
+
+  db.prepare(
+    `UPDATE custom_requests
+     SET status = ?, quoted_price = ?, extra_fee = ?, assigned_member_id = ?,
+         assigned_member_name = ?, assigned_member_phone = ?, admin_note = ?,
+         history_json = ?, updated_at = ?
+     WHERE id = ?`
+  ).run(
+    nextStatus,
+    nextQuoted,
+    nextExtra,
+    nextMemberId,
+    nextMemberName,
+    nextMemberPhone,
+    nextNote,
+    JSON.stringify(history),
+    now,
+    id
+  );
+
+  logActivity(
+    req.user.id,
+    req.user.display_name,
+    'JASA_LAINNYA_ADMIN',
+    existing.request_code,
+    `${nextStatus}${nextMemberName ? ` • Petugas: ${nextMemberName}` : ''}${
+      nextQuoted > 0 ? ` • Biaya: Rp ${(nextQuoted + nextExtra).toLocaleString('id-ID')}` : ''
+    }`
+  );
+
+  addNotification(
+    `Jasa Lainnya ${existing.request_code}`,
+    `Status: ${nextStatus}${nextNote ? ` — ${nextNote}` : ''}`,
+    'pesanan',
+    existing.request_code
+  );
+
+  const updated = db.prepare('SELECT * FROM custom_requests WHERE id = ?').get(id);
+  return res.json(hydrateCustomRequest(updated));
+});
+
+/* ==================== SISTEM PEMBAYARAN QRIS & CASH ==================== */
+
+app.get('/api/payment-config', (_req, res) => {
+  res.json(getPaymentConfig());
+});
+
+app.patch('/api/admin/payment-config', requireRole('admin'), (req, res) => {
+  const { merchantName, qrisImageUrl, qrisEnabled, cashEnabled } = req.body || {};
+  const now = new Date().toISOString();
+  const upsert = db.prepare(
+    `INSERT INTO bot_config (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  );
+  if (merchantName !== undefined && String(merchantName).trim()) {
+    upsert.run('payment_merchant_name', String(merchantName).trim(), now);
+  }
+  if (qrisImageUrl !== undefined) {
+    upsert.run('payment_qris_image_url', String(qrisImageUrl).trim(), now);
+  }
+  if (qrisEnabled !== undefined) {
+    upsert.run('payment_qris_enabled', qrisEnabled ? '1' : '0', now);
+  }
+  if (cashEnabled !== undefined) {
+    upsert.run('payment_cash_enabled', cashEnabled ? '1' : '0', now);
+  }
+
+  logActivity(
+    req.user.id,
+    req.user.display_name,
+    'PENGATURAN_PEMBAYARAN',
+    '',
+    'Memperbarui pengaturan QRIS & CASH JASA KARTA'
+  );
+  return res.json({ ok: true, paymentConfig: getPaymentConfig() });
+});
+
+app.post('/api/payments', (req, res) => {
+  const {
+    refType = 'order',
+    refCode,
+    serviceName = 'Layanan JASA KARTA',
+    customerName = 'Warga Cikancung',
+    customerWa = '',
+    serviceFee = 0,
+    extraFee = 0,
+    deliveryFee = 0,
+    discount = 0,
+    method = 'CASH',
+    proofUrl = '',
+    paidNominal = 0,
+  } = req.body || {};
+
+  if (!refCode?.trim()) {
+    return res.status(400).json({ error: 'Kode pesanan/transaksi wajib diisi.' });
+  }
+  const chosenMethod = method === 'QRIS' ? 'QRIS' : 'CASH';
+  if (chosenMethod === 'QRIS' && !proofUrl?.trim()) {
+    return res.status(400).json({ error: 'Bukti pembayaran QRIS wajib diunggah.' });
+  }
+
+  const totalAmount = Math.max(
+    0,
+    Number(serviceFee || 0) +
+      Number(extraFee || 0) +
+      Number(deliveryFee || 0) -
+      Number(discount || 0)
+  );
+  const nextStatus =
+    chosenMethod === 'QRIS' ? 'Menunggu Verifikasi Admin' : 'Menunggu Pembayaran Tunai';
+  const now = new Date().toISOString();
+
+  const existing = db
+    .prepare('SELECT * FROM payments WHERE ref_code = ? ORDER BY id DESC LIMIT 1')
+    .get(refCode.trim());
+
+  let saved;
+  if (existing && existing.status !== 'Lunas') {
+    db.prepare(
+      `UPDATE payments
+       SET method = ?, status = ?, proof_url = ?, paid_nominal = ?,
+           service_fee = ?, extra_fee = ?, delivery_fee = ?, discount = ?, total_amount = ?, updated_at = ?
+       WHERE id = ?`
+    ).run(
+      chosenMethod,
+      nextStatus,
+      String(proofUrl || existing.proof_url || '').trim(),
+      Number(paidNominal || totalAmount || existing.total_amount || 0),
+      Number(serviceFee || existing.service_fee || 0),
+      Number(extraFee || existing.extra_fee || 0),
+      Number(deliveryFee || existing.delivery_fee || 0),
+      Number(discount || existing.discount || 0),
+      totalAmount || existing.total_amount || 0,
+      now,
+      existing.id
+    );
+    saved = db.prepare('SELECT * FROM payments WHERE id = ?').get(existing.id);
+  } else {
+    const cnt = db.prepare('SELECT COUNT(*) AS cnt FROM payments').get().cnt + 1;
+    const txCode = `PAY-${Date.now().toString().slice(-5)}-${String(cnt).padStart(3, '0')}`;
+    const result = db
+      .prepare(
+        `INSERT INTO payments (
+          tx_code, ref_type, ref_code, service_name, customer_name, customer_wa,
+          service_fee, extra_fee, delivery_fee, discount, total_amount,
+          method, status, proof_url, paid_nominal, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        txCode,
+        refType,
+        refCode.trim(),
+        serviceName,
+        customerName,
+        customerWa,
+        Number(serviceFee || 0),
+        Number(extraFee || 0),
+        Number(deliveryFee || 0),
+        Number(discount || 0),
+        totalAmount,
+        chosenMethod,
+        nextStatus,
+        String(proofUrl || '').trim(),
+        Number(paidNominal || totalAmount || 0),
+        now,
+        now
+      );
+    saved = db
+      .prepare('SELECT * FROM payments WHERE id = ?')
+      .get(Number(result.lastInsertRowid));
+  }
+
+  db.prepare(
+    `UPDATE orders SET payment_method = ?, payment_status = ? WHERE ticket_code = ?`
+  ).run(chosenMethod, nextStatus, refCode.trim());
+
+  addNotification(
+    chosenMethod === 'QRIS'
+      ? `Bukti QRIS Diunggah (${refCode.trim()})`
+      : `Pembayaran CASH (${refCode.trim()})`,
+    chosenMethod === 'QRIS'
+      ? 'Pembayaran Anda sedang diperiksa oleh admin. Mohon menunggu konfirmasi.'
+      : 'Pembayaran tunai langsung kepada petugas.',
+    'pesanan',
+    refCode.trim()
+  );
+
+  return res.status(201).json(saved);
+});
+
+app.patch('/api/admin/payments/:id', requireRole('admin'), (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM payments WHERE id = ?').get(id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Transaksi pembayaran tidak ditemukan.' });
+  }
+  const { action, status, adminNote } = req.body || {};
+  const now = new Date().toISOString();
+  let nextStatus = existing.status;
+
+  if (action === 'approve') {
+    if (existing.method === 'QRIS' && !existing.proof_url) {
+      return res.status(400).json({
+        error: 'Bukti transfer QRIS belum diunggah customer sehingga tidak dapat disahkan.',
+      });
+    }
+    nextStatus = 'Lunas';
+  } else if (action === 'reject') {
+    nextStatus = 'Pembayaran Ditolak';
+  } else if (action === 'refund') {
+    nextStatus = 'Refund';
+  } else if (status) {
+    nextStatus = status;
+  }
+
+  const nextNote = adminNote !== undefined ? String(adminNote).trim() : existing.admin_note;
+
+  db.prepare(
+    `UPDATE payments
+     SET status = ?, admin_note = ?, verified_by = ?, verified_at = ?, updated_at = ?
+     WHERE id = ?`
+  ).run(nextStatus, nextNote, req.user.display_name, now, now, id);
+
+  db.prepare(
+    `UPDATE orders SET payment_status = ? WHERE ticket_code = ?`
+  ).run(nextStatus, existing.ref_code);
+
+  logActivity(
+    req.user.id,
+    req.user.display_name,
+    'VERIFIKASI_PEMBAYARAN',
+    existing.ref_code,
+    `${existing.tx_code} (${existing.method}) → ${nextStatus}`
+  );
+
+  addNotification(
+    nextStatus === 'Lunas'
+      ? `Pembayaran Berhasil! (${existing.ref_code})`
+      : `Status Pembayaran (${existing.ref_code})`,
+    nextStatus === 'Lunas'
+      ? 'Pesanan Anda telah dikonfirmasi oleh admin JASA KARTA. Terima kasih telah menggunakan layanan kami.'
+      : `Status pembayaran diperbarui menjadi ${nextStatus}${nextNote ? `: ${nextNote}` : '.'}`,
+    'pesanan',
+    existing.ref_code
+  );
+
+  const updated = db.prepare('SELECT * FROM payments WHERE id = ?').get(id);
+  return res.json(updated);
+});
+
+app.patch('/api/member/payments/:id/confirm-cash', requireRole('member'), (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM payments WHERE id = ?').get(id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Data pembayaran tidak ditemukan.' });
+  }
+  const { issueNote } = req.body || {};
+  const now = new Date().toISOString();
+  const nextStatus = issueNote?.trim() ? 'Menunggu Konfirmasi Petugas' : 'Lunas';
+  const nextNote = issueNote?.trim()
+    ? `Laporan Petugas (${req.user.display_name}): ${issueNote.trim()}`
+    : `Uang tunai diterima oleh ${req.user.display_name}.`;
+
+  db.prepare(
+    `UPDATE payments
+     SET status = ?, admin_note = ?, cash_received_by = ?, cash_received_at = ?, updated_at = ?
+     WHERE id = ?`
+  ).run(nextStatus, nextNote, req.user.display_name, now, now, id);
+
+  db.prepare(`UPDATE orders SET payment_status = ? WHERE ticket_code = ?`).run(
+    nextStatus,
+    existing.ref_code
+  );
+
+  addNotification(
+    nextStatus === 'Lunas'
+      ? `Pembayaran Berhasil! (${existing.ref_code})`
+      : `Laporan Pembayaran Tunai (${existing.ref_code})`,
+    nextNote,
+    'pesanan',
+    existing.ref_code
+  );
+
+  const updated = db.prepare('SELECT * FROM payments WHERE id = ?').get(id);
   return res.json(updated);
 });
 

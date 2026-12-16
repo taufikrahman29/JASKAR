@@ -303,6 +303,53 @@ export const SERVICES = [
       { id: 'ang-3', name: 'Bantu Tata & Pindah Ruangan', eta: '2 jam' },
     ],
   },
+  {
+    id: 'srv-lainnya',
+    name: 'Jasa Lainnya (Custom)',
+    category: 'Jasa Angkut',
+    theme: 'lavender',
+    accentColor: '#7C3AED',
+    basePrice: null,
+    duration: 'Sesuai Konfirmasi Admin',
+    desc: 'Ajukan kebutuhan jasa khusus di luar daftar layanan — admin memeriksa, menentukan biaya & petugas.',
+    facilities: [
+      'Fleksibel untuk kebutuhan mendesak atau khusus warga',
+      'Harga disepakati terlebih dahulu sebelum pekerjaan dimulai',
+      'Petugas ditugaskan hanya setelah persetujuan Admin & Customer',
+    ],
+    terms: [
+      'Permintaan belum dianggap diterima sebelum mendapatkan persetujuan admin.',
+      'Customer menyetujui estimasi harga sebelum petugas bekerja.',
+    ],
+    variants: [
+      { id: 'cus-1', name: 'Pengajuan Jasa Khusus (Konfirmasi Admin)', eta: 'Menunggu Admin' },
+    ],
+  },
+];
+
+export const CUSTOM_REQUEST_STATUSES = [
+  'Menunggu Konfirmasi Admin',
+  'Sedang Ditinjau Admin',
+  'Menunggu Informasi Customer',
+  'Disetujui Admin',
+  'Menunggu Konfirmasi Petugas',
+  'Menunggu Persetujuan Customer',
+  'Pesanan Dikonfirmasi',
+  'Sedang Dikerjakan',
+  'Selesai',
+  'Ditolak atau Dibatalkan',
+];
+
+export const PAYMENT_STATUSES = [
+  'Belum Memilih Pembayaran',
+  'Menunggu Pembayaran',
+  'Menunggu Verifikasi Admin',
+  'Pembayaran Ditolak',
+  'Menunggu Pembayaran Tunai',
+  'Menunggu Konfirmasi Petugas',
+  'Lunas',
+  'Refund',
+  'Dibatalkan',
 ];
 
 export const ADMIN_CONTACTS = [

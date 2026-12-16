@@ -347,6 +347,27 @@ export default function Service3DIcon({ id, size = 34 }) {
       );
 
     /* 9. Angkut Barang & Pindahan — 3D Isometric Delivery Truck */
+    case 'srv-lainnya':
+      return (
+        <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id={`${uid}-star`} x1="10" y1="8" x2="38" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#C4B5FD" />
+              <stop offset="55%" stopColor="#7C3AED" />
+              <stop offset="100%" stopColor="#4C1D95" />
+            </linearGradient>
+            <filter id={`${uid}-sh`} x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="3" stdDeviation="2" floodColor="#4C1D95" floodOpacity="0.3" />
+            </filter>
+          </defs>
+          <ellipse cx="24" cy="41.5" rx="13" ry="2.6" fill="#4C1D95" opacity="0.16" />
+          <g filter={`url(#${uid}-sh)`}>
+            <rect x="9" y="9" width="30" height="30" rx="9" fill={`url(#${uid}-star)`} />
+            <path d="M24 15L26.6 21.4L33 24L26.6 26.6L24 33L21.4 26.6L15 24L21.4 21.4L24 15Z" fill="#FEF08A" />
+          </g>
+        </svg>
+      );
+
     case 'srv-angkut':
     default:
       return (

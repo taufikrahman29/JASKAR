@@ -12,6 +12,7 @@ import {
   Clock,
   Copy,
   DatabaseBackup,
+  Download,
   Eye,
   EyeOff,
   Home,
@@ -25,6 +26,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  QrCode,
   RefreshCw,
   RotateCcw,
   Search,
@@ -66,6 +68,8 @@ const MEMBER_STATUS_META = {
 const NAV_ITEMS = [
   { id: 'overview', label: 'Dashboard', shortLabel: 'Ringkasan', icon: BarChart3 },
   { id: 'orders', label: 'Pesanan', shortLabel: 'Pesanan', icon: ClipboardList },
+  { id: 'custom', label: 'Jasa Lainnya', shortLabel: 'Lainnya', icon: Sparkles },
+  { id: 'payments', label: 'Pembayaran & Keuangan', shortLabel: 'Bayar', icon: QrCode },
   { id: 'pulsa', label: 'JASKAR PULSA', shortLabel: 'Pulsa', icon: Smartphone },
   { id: 'members', label: 'Anggota', shortLabel: 'Anggota', icon: Users },
   { id: 'reviews', label: 'Rating & Ulasan', shortLabel: 'Ulasan', icon: Star },
@@ -299,6 +303,142 @@ export default function AdminPanel({
     totalReviews: 0,
     avgRating: 0,
     ratingCounts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  };
+
+  // Custom requests & Payment management state
+  const [customDrafts, setCustomDrafts] = useState({});
+  const [payMethodFilter, setPayMethodFilter] = useState('Semua');
+  const [payDateFilter, setPayDateFilter] = useState('');
+  const [payConfigDraft, setPayConfigDraft] = useState({
+    merchantName: 'JASA KARTA CIKANCUNG',
+    qrisImageUrl: '',
+    qrisEnabled: true,
+    cashEnabled: true,
+  });
+  const qrisFileRef = useRef(null);
+
+  const customRequests = dashboard?.customRequests || [];
+  const paymentsList = dashboard?.payments || [];
+  const financeSummary = dashboard?.financeSummary || {
+    totalTransactions: 0,
+    qrisTotal: 0,
+    cashTotal: 0,
+    totalRevenue: 0,
+    unverifiedCount: 0,
+    rejectedCount: 0,
+  };
+
+  useEffect(() => {
+    if (dashboard?.paymentConfig) {
+      setPayConfigDraft(dashboard.paymentConfig);
+    }
+  }, [dashboard?.paymentConfig]);
+
+  const filteredPayments = useMemo(() => {
+    return paymentsList.filter((p) => {
+      const mOk = payMethodFilter === 'Semua' || p.method === payMethodFilter;
+      const dOk = !payDateFilter || String(p.created_at || '').startsWith(payDateFilter);
+      return mOk && dOk;
+    });
+  }, [paymentsList, payMethodFilter, payDateFilter]);
+
+  const handleCustomAction = async (reqId, payload) => {
+    setBusyId(`cus-${reqId}`);
+    try {
+      await api.adminUpdateCustomRequest(reqId, payload);
+      onToast?.('Status permintaan Jasa Lainnya diperbarui.');
+      await fetchDashboard();
+      onDataChanged?.();
+    } catch (err) {
+      onToast?.(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleQrisUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const up = await api.uploadPhoto(file.name, String(reader.result || ''));
+        setPayConfigDraft((c) => ({ ...c, qrisImageUrl: up.url }));
+        onToast?.('Gambar QRIS resmi siap disimpan.');
+      } catch (err) {
+        onToast?.(err.message);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSavePaymentConfig = async (e) => {
+    e.preventDefault();
+    setBusyId('pay-cfg');
+    try {
+      await api.updatePaymentConfig(payConfigDraft);
+      onToast?.('Pengaturan pembayaran QRIS & CASH tersimpan.');
+      await fetchDashboard();
+    } catch (err) {
+      onToast?.(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleVerifyPayment = async (payId, action, adminNote = '') => {
+    setBusyId(`pay-${payId}`);
+    try {
+      await api.adminVerifyPayment(payId, { action, adminNote });
+      onToast?.(
+        action === 'approve'
+          ? 'Pembayaran diverifikasi & disetujui (Lunas).'
+          : 'Status pembayaran diperbarui.'
+      );
+      await fetchDashboard();
+      onDataChanged?.();
+    } catch (err) {
+      onToast?.(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleExportFinanceCsv = () => {
+    const headers = [
+      'ID Transaksi',
+      'Kode Pesanan',
+      'Layanan',
+      'Customer',
+      'WhatsApp',
+      'Metode',
+      'Total (Rp)',
+      'Status',
+      'Tanggal',
+    ];
+    const rows = filteredPayments.map((p) => [
+      p.tx_code,
+      p.ref_code,
+      p.service_name,
+      p.customer_name,
+      p.customer_wa,
+      p.method,
+      p.total_amount,
+      p.status,
+      p.created_at,
+    ]);
+    const csv =
+      '\uFEFF' +
+      [headers, ...rows]
+        .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Laporan-Keuangan-JASKAR-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const activeOrder = useMemo(
@@ -757,6 +897,9 @@ export default function AdminPanel({
 
   const getBadgeCount = (id) => {
     if (id === 'orders') return stats.waitingConfirmation;
+    if (id === 'custom')
+      return customRequests.filter((r) => r.status === 'Menunggu Konfirmasi Admin').length;
+    if (id === 'payments') return financeSummary.unverifiedCount;
     if (id === 'members') return stats.membersAvailable;
     if (id === 'reviews') return stats.totalReviews;
     return undefined;
@@ -950,6 +1093,8 @@ export default function AdminPanel({
               <h1 className="saas-topbar-title">
                 {nav === 'overview' && 'Ringkasan Layanan Real-Time'}
                 {nav === 'orders' && 'Manajemen Pesanan & Penugasan'}
+                {nav === 'custom' && 'Sistem Jasa Lainnya (Konfirmasi Admin)'}
+                {nav === 'payments' && 'Pembayaran QRIS/CASH & Laporan Keuangan'}
                 {nav === 'pulsa' && 'Manajemen Transaksi JASKAR PULSA'}
                 {nav === 'members' && 'Database Anggota Karang Taruna'}
                 {nav === 'reviews' && 'Manajemen Rating, Kepuasan Layanan & Ulasan'}
@@ -3078,6 +3223,578 @@ export default function AdminPanel({
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= JASA LAINNYA (CUSTOM REQUESTS) ================= */}
+        {nav === 'custom' && (
+          <div className="saas-content page-enter">
+            <div className="booking-card saas-panel-card">
+              <div className="booking-card-head">
+                <Sparkles size={17} color="#7C3AED" />
+                <span>Permintaan Jasa Lainnya ({customRequests.length})</span>
+              </div>
+
+              {customRequests.length === 0 ? (
+                <div className="saas-empty-inline">
+                  Belum ada pengajuan Jasa Lainnya dari customer.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {customRequests.map((reqItem) => {
+                    const draft = customDrafts[reqItem.id] || {};
+                    const chosenMemberId =
+                      draft.memberId || reqItem.assignedMemberId || readyMembers[0]?.id || '';
+                    const chosenMember = members.find((m) => m.id === chosenMemberId);
+                    const qPrice =
+                      draft.quotedPrice !== undefined
+                        ? draft.quotedPrice
+                        : reqItem.quotedPrice || '';
+                    const eFee =
+                      draft.extraFee !== undefined ? draft.extraFee : reqItem.extraFee || '';
+                    const aNote =
+                      draft.adminNote !== undefined ? draft.adminNote : reqItem.adminNote || '';
+                    const totalCost = Number(qPrice || 0) + Number(eFee || 0);
+
+                    return (
+                      <div key={reqItem.id} className="booking-card admin-order-card">
+                        <div className="admin-card-head-row">
+                          <div>
+                            <span className="ticket-pill">{reqItem.requestCode}</span>
+                            <h3 className="admin-card-title">{reqItem.serviceType}</h3>
+                            <div className="admin-card-customer">
+                              <strong>{reqItem.customerName}</strong> • WA: {reqItem.customerWa}
+                            </div>
+                          </div>
+                          <span className="package-tag" style={{ marginBottom: 0 }}>
+                            {reqItem.status}
+                          </span>
+                        </div>
+
+                        <div className="admin-order-meta">
+                          <div>
+                            <MapPin size={14} color="#F59E0B" />
+                            <span>{reqItem.address}</span>
+                          </div>
+                          <div>
+                            <Calendar size={14} color="#0B63F6" />
+                            <span>
+                              {reqItem.scheduleDate}, {reqItem.scheduleTime}
+                            </span>
+                          </div>
+                          <div>
+                            <strong>Deskripsi:</strong> {reqItem.description}
+                          </div>
+                          {reqItem.budgetEstimate && (
+                            <div>
+                              <strong>Estimasi Anggaran Customer:</strong>{' '}
+                              {reqItem.budgetEstimate}
+                            </div>
+                          )}
+                          {reqItem.photoUrl && (
+                            <button
+                              type="button"
+                              className="admin-photo-thumb-btn"
+                              onClick={() => setPreviewPhoto(reqItem.photoUrl)}
+                            >
+                              <img
+                                src={reqItem.photoUrl}
+                                alt={reqItem.requestCode}
+                                className="review-saved-img"
+                                style={{ maxHeight: 110 }}
+                              />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="booking-two-col" style={{ marginTop: 10 }}>
+                          <div className="form-group">
+                            <label className="form-label">Biaya Jasa (Rp)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              className="form-control"
+                              placeholder="Contoh: 50000"
+                              value={qPrice}
+                              onChange={(e) =>
+                                setCustomDrafts((d) => ({
+                                  ...d,
+                                  [reqItem.id]: { ...draft, quotedPrice: e.target.value },
+                                }))
+                              }
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Biaya Tambahan (Rp)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              className="form-control"
+                              placeholder="0"
+                              value={eFee}
+                              onChange={(e) =>
+                                setCustomDrafts((d) => ({
+                                  ...d,
+                                  [reqItem.id]: { ...draft, extraFee: e.target.value },
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Catatan / Informasi Tambahan Admin</label>
+                          <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Tulis catatan atau pertanyaan untuk customer..."
+                            value={aNote}
+                            onChange={(e) =>
+                              setCustomDrafts((d) => ({
+                                ...d,
+                                [reqItem.id]: { ...draft, adminNote: e.target.value },
+                              }))
+                            }
+                          />
+                        </div>
+
+                        {/* Admin Approval Buttons */}
+                        <div className="admin-touch-grid" style={{ marginBottom: 10 }}>
+                          <button
+                            type="button"
+                            className="admin-touch-btn whatsapp"
+                            disabled={busyId === `cus-${reqItem.id}`}
+                            onClick={() =>
+                              handleCustomAction(reqItem.id, {
+                                action: 'approve',
+                                quotedPrice: Number(qPrice || 0),
+                                extraFee: Number(eFee || 0),
+                                adminNote: aNote,
+                              })
+                            }
+                          >
+                            <CheckCircle2 size={15} />
+                            <span>SETUJUI PERMINTAAN</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-touch-btn outline"
+                            disabled={busyId === `cus-${reqItem.id}`}
+                            onClick={() =>
+                              handleCustomAction(reqItem.id, {
+                                action: 'request_info',
+                                adminNote: aNote,
+                              })
+                            }
+                          >
+                            <span>MINTA INFORMASI TAMBAHAN</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-touch-btn danger-outline"
+                            disabled={busyId === `cus-${reqItem.id}`}
+                            onClick={() =>
+                              handleCustomAction(reqItem.id, {
+                                action: 'reject',
+                                adminNote: aNote,
+                              })
+                            }
+                          >
+                            <XCircle size={15} />
+                            <span>TOLAK PERMINTAAN</span>
+                          </button>
+                          <a
+                            href={`https://wa.me/${toInternationalWa(reqItem.customerWa)}?text=${encodeURIComponent(
+                              `Halo ${reqItem.customerName}, terkait pengajuan Jasa Lainnya (${reqItem.requestCode} - ${reqItem.serviceType}): status ${reqItem.status}${
+                                totalCost > 0 ? `, estimasi biaya Rp ${totalCost.toLocaleString('id-ID')}` : ''
+                              }.`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="admin-touch-btn dark-navy"
+                          >
+                            <MessageCircle size={15} />
+                            <span>Hubungi Customer</span>
+                          </a>
+                        </div>
+
+                        {/* Assign Member (Only after Admin Approval) */}
+                        {reqItem.status !== 'Menunggu Konfirmasi Admin' &&
+                          reqItem.status !== 'Ditolak atau Dibatalkan' && (
+                            <div className="admin-assigned-box">
+                              <div className="assign-picker-stack">
+                                <select
+                                  className="form-control admin-touch-select"
+                                  value={chosenMemberId}
+                                  onChange={(e) =>
+                                    setCustomDrafts((d) => ({
+                                      ...d,
+                                      [reqItem.id]: { ...draft, memberId: e.target.value },
+                                    }))
+                                  }
+                                >
+                                  {members.map((m) => (
+                                    <option key={m.id} value={m.id}>
+                                      {m.status_avail === 'siap' ? '🟢' : '🟡'} {m.display_name} —{' '}
+                                      {m.specialty} ({m.village})
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  className="admin-touch-btn primary"
+                                  disabled={!chosenMemberId || busyId === `cus-${reqItem.id}`}
+                                  onClick={() =>
+                                    handleCustomAction(reqItem.id, {
+                                      action: 'assign',
+                                      memberId: chosenMemberId,
+                                      quotedPrice: Number(qPrice || 0),
+                                      extraFee: Number(eFee || 0),
+                                      adminNote: aNote,
+                                    })
+                                  }
+                                >
+                                  <UserCheck size={15} />
+                                  <span>KONFIRMASI & TUGASKAN</span>
+                                </button>
+                              </div>
+
+                              {chosenMember && (
+                                <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                  <a
+                                    href={`https://wa.me/${toInternationalWa(
+                                      chosenMember.phone
+                                    )}?text=${encodeURIComponent(
+                                      `TUGAS JASA LAINNYA — JASA KARTA\nKode: ${reqItem.requestCode}\nLayanan: ${reqItem.serviceType}\nCustomer: ${reqItem.customerName}\nLokasi: ${reqItem.address}\nJadwal: ${reqItem.scheduleDate}, ${reqItem.scheduleTime}\nBiaya: Rp ${totalCost.toLocaleString('id-ID')}\nMohon konfirmasi kesediaan Anda.`
+                                    )}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="wa-mini-btn"
+                                  >
+                                    <MessageCircle size={14} />
+                                    <span>Kirim ke WA Petugas ({chosenMember.display_name})</span>
+                                  </a>
+                                  {reqItem.status !== 'Selesai' && (
+                                    <button
+                                      type="button"
+                                      className="tbl-manage-btn"
+                                      onClick={() =>
+                                        handleCustomAction(reqItem.id, {
+                                          status:
+                                            reqItem.status === 'Sedang Dikerjakan'
+                                              ? 'Selesai'
+                                              : 'Sedang Dikerjakan',
+                                        })
+                                      }
+                                    >
+                                      <span>
+                                        {reqItem.status === 'Sedang Dikerjakan'
+                                          ? 'Tandai Selesai'
+                                          : 'Mulai Sedang Dikerjakan'}
+                                      </span>
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================= PEMBAYARAN & KEUANGAN ================= */}
+        {nav === 'payments' && (
+          <div className="saas-content page-enter">
+            {/* Financial Report Summary */}
+            <div className="saas-kpi-grid" style={{ marginBottom: 14 }}>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#0C2F75' }}>
+                  {financeSummary.totalTransactions}
+                </div>
+                <div className="saas-kpi-lbl">Total Transaksi</div>
+              </div>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#0B63F6' }}>
+                  Rp {Number(financeSummary.qrisTotal || 0).toLocaleString('id-ID')}
+                </div>
+                <div className="saas-kpi-lbl">Total Pembayaran QRIS</div>
+              </div>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#16A34A' }}>
+                  Rp {Number(financeSummary.cashTotal || 0).toLocaleString('id-ID')}
+                </div>
+                <div className="saas-kpi-lbl">Total Pembayaran CASH</div>
+              </div>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#059669' }}>
+                  Rp {Number(financeSummary.totalRevenue || 0).toLocaleString('id-ID')}
+                </div>
+                <div className="saas-kpi-lbl">Total Pendapatan (Lunas)</div>
+              </div>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#D97706' }}>
+                  {financeSummary.unverifiedCount}
+                </div>
+                <div className="saas-kpi-lbl">Belum Diverifikasi</div>
+              </div>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#DC2626' }}>
+                  {financeSummary.rejectedCount}
+                </div>
+                <div className="saas-kpi-lbl">Pembayaran Ditolak</div>
+              </div>
+            </div>
+
+            {/* Official QRIS & Payment Settings */}
+            <form
+              className="booking-card saas-panel-card"
+              style={{ marginBottom: 14 }}
+              onSubmit={handleSavePaymentConfig}
+            >
+              <div className="booking-card-head">
+                <QrCode size={17} color="#0C2F75" />
+                <span>Pengaturan Pembayaran Resmi (QRIS & CASH)</span>
+              </div>
+
+              <div className="booking-two-col">
+                <div className="form-group">
+                  <label className="form-label">Nama Merchant QRIS</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={payConfigDraft.merchantName || ''}
+                    onChange={(e) =>
+                      setPayConfigDraft((c) => ({ ...c, merchantName: e.target.value }))
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Upload / Ubah Gambar QRIS Resmi</label>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="admin-touch-btn outline-sm"
+                      onClick={() => qrisFileRef.current?.click()}
+                    >
+                      <ImagePlus size={14} />
+                      <span>
+                        {payConfigDraft.qrisImageUrl
+                          ? 'Ganti Gambar QRIS'
+                          : 'Upload Gambar QRIS'}
+                      </span>
+                    </button>
+                    {payConfigDraft.qrisImageUrl && (
+                      <button
+                        type="button"
+                        className="tbl-manage-btn"
+                        onClick={() => setPreviewPhoto(payConfigDraft.qrisImageUrl)}
+                      >
+                        Lihat QRIS
+                      </button>
+                    )}
+                    <input
+                      ref={qrisFileRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleQrisUpload}
+                      style={{ display: 'none' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="booking-two-col">
+                <label className="bot-toggle-row">
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>Aktifkan Metode QRIS</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(payConfigDraft.qrisEnabled)}
+                    onChange={(e) =>
+                      setPayConfigDraft((c) => ({ ...c, qrisEnabled: e.target.checked }))
+                    }
+                  />
+                </label>
+                <label className="bot-toggle-row">
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>Aktifkan Metode CASH</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(payConfigDraft.cashEnabled)}
+                    onChange={(e) =>
+                      setPayConfigDraft((c) => ({ ...c, cashEnabled: e.target.checked }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                className="admin-touch-btn primary compact-btn"
+                disabled={busyId === 'pay-cfg'}
+              >
+                <CheckCircle2 size={15} />
+                <span>Simpan Pengaturan Pembayaran</span>
+              </button>
+            </form>
+
+            {/* Filter & Export Financial Report */}
+            <div className="booking-card saas-toolbar-card">
+              <div className="admin-filter-row" style={{ alignItems: 'center' }}>
+                <select
+                  className="form-control admin-filter-select"
+                  style={{ width: 'auto', minWidth: 160 }}
+                  value={payMethodFilter}
+                  onChange={(e) => setPayMethodFilter(e.target.value)}
+                >
+                  <option value="Semua">Semua Metode</option>
+                  <option value="QRIS">QRIS</option>
+                  <option value="CASH">CASH (Tunai)</option>
+                </select>
+                <label className="catalog-search-box admin-date-picker">
+                  <Calendar size={15} color="#64748B" />
+                  <input
+                    type="date"
+                    value={payDateFilter}
+                    onChange={(e) => setPayDateFilter(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="admin-touch-btn primary compact-btn"
+                  onClick={handleExportFinanceCsv}
+                >
+                  <Download size={14} />
+                  <span>Export Excel (CSV)</span>
+                </button>
+                <button
+                  type="button"
+                  className="admin-touch-btn outline-sm"
+                  onClick={() => window.print()}
+                >
+                  <span>Cetak / PDF</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Payments Verification List */}
+            <div className="booking-card saas-panel-card">
+              <div className="booking-card-head">
+                <ShieldCheck size={17} color="#16A34A" />
+                <span>Verifikasi Pembayaran & Riwayat Transaksi ({filteredPayments.length})</span>
+              </div>
+
+              {filteredPayments.length === 0 ? (
+                <div className="saas-empty-inline">
+                  Belum ada transaksi pembayaran sesuai filter.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {filteredPayments.map((pay) => (
+                    <div key={pay.id} className="srv-entry-item">
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="srv-entry-top">
+                          <span className="ticket-pill">{pay.tx_code}</span>
+                          <strong>{pay.ref_code}</strong>
+                          <span className="package-tag" style={{ marginBottom: 0 }}>
+                            {pay.method}
+                          </span>
+                          <span
+                            className="package-tag"
+                            style={{
+                              marginBottom: 0,
+                              background:
+                                pay.status === 'Lunas'
+                                  ? '#DCFCE7'
+                                  : pay.status === 'Pembayaran Ditolak'
+                                  ? '#FEE2E2'
+                                  : '#FEF3C7',
+                              color:
+                                pay.status === 'Lunas'
+                                  ? '#15803D'
+                                  : pay.status === 'Pembayaran Ditolak'
+                                  ? '#B91C1C'
+                                  : '#B45309',
+                            }}
+                          >
+                            {pay.status}
+                          </span>
+                        </div>
+
+                        <div className="srv-entry-meta">
+                          <strong>{pay.customer_name}</strong> ({pay.customer_wa || '-'}) •{' '}
+                          {pay.service_name} • Nominal:{' '}
+                          <strong>
+                            Rp {Number(pay.total_amount || pay.paid_nominal || 0).toLocaleString('id-ID')}
+                          </strong>{' '}
+                          • {formatDateTimeId(pay.created_at)}
+                        </div>
+                        {pay.admin_note && (
+                          <div className="srv-entry-comment">Catatan: {pay.admin_note}</div>
+                        )}
+                        {pay.proof_url && (
+                          <button
+                            type="button"
+                            className="admin-photo-thumb-btn"
+                            style={{ marginTop: 6 }}
+                            onClick={() => setPreviewPhoto(pay.proof_url)}
+                          >
+                            <img
+                              src={pay.proof_url}
+                              alt={`Bukti ${pay.tx_code}`}
+                              className="review-saved-img"
+                              style={{ maxHeight: 90 }}
+                            />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="srv-entry-actions" style={{ flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="admin-touch-btn whatsapp compact-btn"
+                          disabled={busyId === `pay-${pay.id}` || pay.status === 'Lunas'}
+                          onClick={() => handleVerifyPayment(pay.id, 'approve')}
+                        >
+                          <CheckCircle2 size={14} />
+                          <span>VERIFIKASI & SETUJUI</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-touch-btn danger-outline compact-btn"
+                          disabled={busyId === `pay-${pay.id}`}
+                          onClick={() =>
+                            handleVerifyPayment(
+                              pay.id,
+                              'reject',
+                              'Bukti transfer tidak valid atau nominal tidak sesuai.'
+                            )
+                          }
+                        >
+                          <span>TOLAK BUKTI PEMBAYARAN</span>
+                        </button>
+                        {pay.customer_wa && (
+                          <a
+                            href={`https://wa.me/${toInternationalWa(pay.customer_wa)}?text=${encodeURIComponent(
+                              `Halo ${pay.customer_name}, terkait pembayaran ${pay.tx_code} (${pay.ref_code}) sebesar Rp ${Number(pay.total_amount || 0).toLocaleString('id-ID')} status saat ini: ${pay.status}.`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="tbl-manage-btn"
+                          >
+                            <MessageCircle size={13} />
+                            <span>HUBUNGI CUSTOMER</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

@@ -233,6 +233,57 @@ export function initSchema() {
       operator TEXT DEFAULT '',
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS custom_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_code TEXT UNIQUE NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_wa TEXT NOT NULL,
+      service_type TEXT NOT NULL,
+      description TEXT NOT NULL,
+      address TEXT NOT NULL,
+      schedule_date TEXT NOT NULL,
+      schedule_time TEXT NOT NULL,
+      budget_estimate TEXT DEFAULT '',
+      photo_url TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Menunggu Konfirmasi Admin',
+      quoted_price INTEGER NOT NULL DEFAULT 0,
+      extra_fee INTEGER NOT NULL DEFAULT 0,
+      customer_approved INTEGER NOT NULL DEFAULT 0,
+      assigned_member_id TEXT DEFAULT '',
+      assigned_member_name TEXT DEFAULT '',
+      assigned_member_phone TEXT DEFAULT '',
+      admin_note TEXT DEFAULT '',
+      history_json TEXT DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tx_code TEXT UNIQUE NOT NULL,
+      ref_type TEXT NOT NULL DEFAULT 'order',
+      ref_code TEXT NOT NULL,
+      service_name TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_wa TEXT DEFAULT '',
+      service_fee INTEGER NOT NULL DEFAULT 0,
+      extra_fee INTEGER NOT NULL DEFAULT 0,
+      delivery_fee INTEGER NOT NULL DEFAULT 0,
+      discount INTEGER NOT NULL DEFAULT 0,
+      total_amount INTEGER NOT NULL DEFAULT 0,
+      method TEXT NOT NULL DEFAULT 'CASH',
+      status TEXT NOT NULL DEFAULT 'Belum Memilih Pembayaran',
+      proof_url TEXT DEFAULT '',
+      paid_nominal INTEGER NOT NULL DEFAULT 0,
+      admin_note TEXT DEFAULT '',
+      cash_received_by TEXT DEFAULT '',
+      cash_received_at TEXT DEFAULT '',
+      verified_by TEXT DEFAULT '',
+      verified_at TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // Safe migrations for existing jaskar.db
@@ -240,6 +291,9 @@ export function initSchema() {
   ensureColumn('users', 'status_avail', "TEXT DEFAULT 'siap'");
   ensureColumn('orders', 'destination', "TEXT DEFAULT ''");
   ensureColumn('orders', 'service_details_json', "TEXT DEFAULT '{}'");
+  ensureColumn('orders', 'payment_method', "TEXT DEFAULT 'CASH'");
+  ensureColumn('orders', 'payment_status', "TEXT DEFAULT 'Belum Memilih Pembayaran'");
+  ensureColumn('orders', 'quoted_price', 'INTEGER DEFAULT 0');
   ensureColumn('reviews', 'assigned_member_id', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'assigned_member_name', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'feedback', "TEXT DEFAULT ''");
@@ -493,6 +547,10 @@ export function seedUsersAndThreads() {
   );
   insertBotCfg.run('auto_reply_enabled', '1', now);
   insertBotCfg.run('active_duty_admin_id', 'adm-ridwan', now);
+  insertBotCfg.run('payment_merchant_name', 'JASA KARTA CIKANCUNG', now);
+  insertBotCfg.run('payment_qris_image_url', '', now);
+  insertBotCfg.run('payment_qris_enabled', '1', now);
+  insertBotCfg.run('payment_cash_enabled', '1', now);
   insertBotCfg.run('bot_name', 'Bot Asisten JASA KARTA', now);
   insertBotCfg.run(
     'welcome_message',

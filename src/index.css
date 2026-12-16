@@ -5704,6 +5704,129 @@ select {
   margin-bottom: 14px;
 }
 
+/* QRIS & CASH Payment Checkout */
+.payment-checkout-box {
+  background: #f8fafc;
+  border: 1px solid #dbe3ef;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.payment-method-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 480px) {
+  .payment-method-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.pay-method-card {
+  border: 1.5px solid #dbe3ef;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pay-method-card.active {
+  border-color: #0b63f6;
+  background: #eff6ff;
+  box-shadow: 0 4px 12px rgba(11, 99, 246, 0.12);
+}
+
+.pay-method-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pay-method-icon.qris {
+  background: #eff6ff;
+  color: #0b63f6;
+}
+
+.pay-method-icon.cash {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.pay-method-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.pay-method-sub {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.qris-panel {
+  margin-top: 10px;
+  background: #ffffff;
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.qris-merchant-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.qris-img-frame {
+  text-align: center;
+  background: #f8fafc;
+  border: 1px dashed #93c5fd;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.qris-official-img {
+  max-width: 220px;
+  width: 100%;
+  border-radius: 10px;
+  margin: 0 auto;
+  display: block;
+}
+
+.qris-scan-hint {
+  font-size: 11px;
+  color: #475569;
+  margin-top: 6px;
+}
+
+.cash-panel {
+  margin-top: 10px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #166534;
+  line-height: 1.45;
+}
+
 /* Voice Notification Box & Animated Sound Equalizer */
 .voice-notif-box {
   margin-top: 10px;

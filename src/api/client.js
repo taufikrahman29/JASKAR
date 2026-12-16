@@ -211,6 +211,48 @@ export const api = {
   deletePpobFavorite: (id) =>
     request(`/api/ppob/favorites/${id}`, { method: 'DELETE' }),
 
+  // Jasa Lainnya (Custom Requests)
+  getCustomRequests: (code) =>
+    request(`/api/custom-requests${code ? `?code=${encodeURIComponent(code)}` : ''}`),
+  createCustomRequest: (payload) =>
+    request('/api/custom-requests', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  customerApproveCustomRequest: (id, approved) =>
+    request(`/api/custom-requests/${id}/customer-approve`, {
+      method: 'PATCH',
+      body: JSON.stringify({ approved }),
+    }),
+  adminUpdateCustomRequest: (id, payload) =>
+    request(`/api/admin/custom-requests/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  // Payments (QRIS & CASH)
+  getPaymentConfig: () => request('/api/payment-config'),
+  updatePaymentConfig: (payload) =>
+    request('/api/admin/payment-config', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  submitPayment: (payload) =>
+    request('/api/payments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminVerifyPayment: (id, payload) =>
+    request(`/api/admin/payments/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  memberConfirmCash: (id, issueNote = '') =>
+    request(`/api/member/payments/${id}/confirm-cash`, {
+      method: 'PATCH',
+      body: JSON.stringify({ issueNote }),
+    }),
+
   // Customer Bot
   getBotConfig: () => request('/api/bot/config'),
   askCustomerBot: (message) =>

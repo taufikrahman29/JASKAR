@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import PaymentCheckoutSection from './PaymentCheckoutSection';
 import {
   primeVoiceEngine,
   speakOrderSuccessVoice,
@@ -165,6 +166,10 @@ export default function PemesananAkunPage({
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
   const [serviceDetails, setServiceDetails] = useState({});
+  const [paymentMethod, setPaymentMethod] = useState('CASH');
+  const [paymentProofPreview, setPaymentProofPreview] = useState('');
+  const [paymentProofName, setPaymentProofName] = useState('');
+  const [paidNominal, setPaidNominal] = useState('');
   const [photoPreview, setPhotoPreview] = useState('');
   const [photoName, setPhotoName] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -355,6 +360,18 @@ export default function PemesananAkunPage({
         uploadedPhotoUrl = up.url;
       }
 
+      let uploadedProofUrl = '';
+      if (paymentMethod === 'QRIS' && paymentProofPreview) {
+        const upProof = await api.uploadPhoto(
+          paymentProofName || 'bukti-qris.jpg',
+          paymentProofPreview
+        );
+        uploadedProofUrl = upProof.url;
+      }
+
+      const srvObj = SERVICES.find((s) => s.id === activePackage.serviceId);
+      const basePrice = Number(srvObj?.basePrice || 0);
+
       const created = await api.createOrder({
         customerName: fullName.trim(),
         customerWa: whatsapp.trim(),
@@ -372,6 +389,10 @@ export default function PemesananAkunPage({
         notes: notes.trim(),
         photoUrl: uploadedPhotoUrl,
         serviceDetails,
+        paymentMethod,
+        paymentProofUrl: uploadedProofUrl,
+        paidNominal: Number(paidNominal || basePrice || 0),
+        totalAmount: Number(paidNominal || basePrice || 0),
         preferredAdminId: selectedAdmin.id,
       });
 
@@ -1255,7 +1276,27 @@ export default function PemesananAkunPage({
                   <span>Tujuan Pengantaran</span>
                   <strong>{destination.trim()}</strong>
                 </div>
+                <div className="summary-row">
+                  <span>Metode Pembayaran</span>
+                  <strong>{paymentMethod}</strong>
+                </div>
               </div>
+
+              <PaymentCheckoutSection
+                paymentMethod={paymentMethod}
+                onChangeMethod={setPaymentMethod}
+                proofPreview={paymentProofPreview}
+                proofName={paymentProofName}
+                onProofChange={(url, name) => {
+                  setPaymentProofPreview(url);
+                  setPaymentProofName(name);
+                }}
+                paidNominal={paidNominal}
+                onNominalChange={setPaidNominal}
+                servicePrice={
+                  SERVICES.find((s) => s.id === activePackage?.serviceId)?.basePrice || 0
+                }
+              />
 
               <div className="form-group">
                 <label className="form-label">

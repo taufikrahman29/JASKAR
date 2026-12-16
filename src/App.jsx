@@ -19,6 +19,7 @@ import ServiceDetailModal from './components/ServiceDetailModal';
 import HomepageExtras from './components/HomepageExtras';
 import PemesananAkunPage from './components/PemesananAkunPage';
 import JaskarPulsaPage from './components/JaskarPulsaPage';
+import JasaLainnyaPage from './components/JasaLainnyaPage';
 import TrackingSection from './components/TrackingSection';
 import OrderDetailModal from './components/OrderDetailModal';
 import AdminLoginPage from './components/AdminLoginPage';
@@ -269,10 +270,16 @@ export default function App() {
   const handleOpenServiceBooking = (service = null, initialVariantId = null) => {
     setDetailService(null);
     setReturnTab(
-      activeTab === 'pemesanan' || activeTab === 'pulsa' ? 'beranda' : activeTab
+      activeTab === 'pemesanan' || activeTab === 'pulsa' || activeTab === 'jasa-lainnya'
+        ? 'beranda'
+        : activeTab
     );
     if (service?.id === 'srv-pulsa') {
       setActiveTab('pulsa');
+      return;
+    }
+    if (service?.id === 'srv-lainnya') {
+      setActiveTab('jasa-lainnya');
       return;
     }
     setBookingContext({
@@ -678,6 +685,18 @@ export default function App() {
                     `[JASKAR PULSA ${tx.tx_code}] Mohon bantuan verifikasi/cek transaksi ${tx.product_name} ke ${tx.target_number}.`
                   );
                 }}
+              />
+            </div>
+          )}
+
+          {/* TAB: JASA LAINNYA (CUSTOM REQUESTS) */}
+          {activeTab === 'jasa-lainnya' && (
+            <div className="page-enter">
+              <JasaLainnyaPage
+                defaultProfile={profile}
+                defaultVillage={selectedVillage}
+                onBack={() => setActiveTab(returnTab || 'beranda')}
+                onNotifyToast={triggerToast}
               />
             </div>
           )}
