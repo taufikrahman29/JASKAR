@@ -18,6 +18,7 @@ import ServiceCatalog from './components/ServiceCatalog';
 import ServiceDetailModal from './components/ServiceDetailModal';
 import HomepageExtras from './components/HomepageExtras';
 import PemesananAkunPage from './components/PemesananAkunPage';
+import JaskarPulsaPage from './components/JaskarPulsaPage';
 import TrackingSection from './components/TrackingSection';
 import OrderDetailModal from './components/OrderDetailModal';
 import AdminLoginPage from './components/AdminLoginPage';
@@ -267,7 +268,13 @@ export default function App() {
 
   const handleOpenServiceBooking = (service = null, initialVariantId = null) => {
     setDetailService(null);
-    setReturnTab(activeTab === 'pemesanan' ? 'beranda' : activeTab);
+    setReturnTab(
+      activeTab === 'pemesanan' || activeTab === 'pulsa' ? 'beranda' : activeTab
+    );
+    if (service?.id === 'srv-pulsa') {
+      setActiveTab('pulsa');
+      return;
+    }
     setBookingContext({
       category: service?.category || selectedCategory,
       serviceId: service?.id || null,
@@ -652,6 +659,25 @@ export default function App() {
                   setSelectedOrder(ord);
                 }}
                 onNotifyToast={triggerToast}
+              />
+            </div>
+          )}
+
+          {/* TAB: JASKAR PULSA (PPOB) */}
+          {activeTab === 'pulsa' && (
+            <div className="page-enter">
+              <JaskarPulsaPage
+                defaultProfile={profile}
+                onBack={() => setActiveTab(returnTab || 'beranda')}
+                onNotifyToast={triggerToast}
+                onOpenComplaint={(tx) => {
+                  setActiveTab('inbox');
+                  setActiveThreadId('thr-admin');
+                  handleSendChat(
+                    'thr-admin',
+                    `[JASKAR PULSA ${tx.tx_code}] Mohon bantuan verifikasi/cek transaksi ${tx.product_name} ke ${tx.target_number}.`
+                  );
+                }}
               />
             </div>
           )}

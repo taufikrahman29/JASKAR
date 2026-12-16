@@ -31,6 +31,7 @@ import {
   Send,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Star,
   Trash2,
@@ -65,6 +66,7 @@ const MEMBER_STATUS_META = {
 const NAV_ITEMS = [
   { id: 'overview', label: 'Dashboard', shortLabel: 'Ringkasan', icon: BarChart3 },
   { id: 'orders', label: 'Pesanan', shortLabel: 'Pesanan', icon: ClipboardList },
+  { id: 'pulsa', label: 'JASKAR PULSA', shortLabel: 'Pulsa', icon: Smartphone },
   { id: 'members', label: 'Anggota', shortLabel: 'Anggota', icon: Users },
   { id: 'reviews', label: 'Rating & Ulasan', shortLabel: 'Ulasan', icon: Star },
   { id: 'bot', label: 'Bot Asisten', shortLabel: 'Bot', icon: Bot },
@@ -678,6 +680,28 @@ export default function AdminPanel({
     }
   };
 
+  const ppobTransactions = dashboard?.ppobTransactions || [];
+  const ppobSummary = dashboard?.ppobSummary || {
+    totalTx: 0,
+    pendingCount: 0,
+    totalOmzet: 0,
+    totalMargin: 0,
+  };
+
+  const handleUpdatePpobStatus = async (txId, status) => {
+    setBusyId(`ppob-${txId}`);
+    try {
+      await api.updateAdminPpob(txId, { status });
+      onToast?.(`Status transaksi JASKAR PULSA diperbarui ke ${status}.`);
+      await fetchDashboard();
+      onDataChanged?.();
+    } catch (err) {
+      onToast?.(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
   const handleBackup = async () => {
     try {
       const res = await api.createBackup();
@@ -926,6 +950,7 @@ export default function AdminPanel({
               <h1 className="saas-topbar-title">
                 {nav === 'overview' && 'Ringkasan Layanan Real-Time'}
                 {nav === 'orders' && 'Manajemen Pesanan & Penugasan'}
+                {nav === 'pulsa' && 'Manajemen Transaksi JASKAR PULSA'}
                 {nav === 'members' && 'Database Anggota Karang Taruna'}
                 {nav === 'reviews' && 'Manajemen Rating, Kepuasan Layanan & Ulasan'}
                 {nav === 'bot' && 'Bot Asisten Operasional & Pengaturan Bot'}
@@ -3053,6 +3078,95 @@ export default function AdminPanel({
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= JASKAR PULSA (PPOB) ================= */}
+        {nav === 'pulsa' && (
+          <div className="saas-content page-enter">
+            <div className="saas-kpi-grid" style={{ marginBottom: 14 }}>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#0C2F75' }}>
+                  {ppobSummary.totalTx}
+                </div>
+                <div className="saas-kpi-lbl">Total Transaksi PPOB</div>
+              </div>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#D97706' }}>
+                  {ppobSummary.pendingCount}
+                </div>
+                <div className="saas-kpi-lbl">Perlu Verifikasi / Proses</div>
+              </div>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#0B63F6' }}>
+                  Rp {Number(ppobSummary.totalOmzet || 0).toLocaleString('id-ID')}
+                </div>
+                <div className="saas-kpi-lbl">Omzet Berhasil</div>
+              </div>
+              <div className="saas-kpi-card">
+                <div className="saas-kpi-val" style={{ color: '#16A34A' }}>
+                  Rp {Number(ppobSummary.totalMargin || 0).toLocaleString('id-ID')}
+                </div>
+                <div className="saas-kpi-lbl">Keuntungan / Margin</div>
+              </div>
+            </div>
+
+            <div className="booking-card saas-panel-card">
+              <div className="booking-card-head">
+                <Smartphone size={17} color="#0B63F6" />
+                <span>Daftar Transaksi JASKAR PULSA ({ppobTransactions.length})</span>
+              </div>
+              {ppobTransactions.length === 0 ? (
+                <div className="saas-empty-inline">
+                  Belum ada transaksi pulsa, paket data, token PLN, atau voucher game.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {ppobTransactions.map((tx) => (
+                    <div key={tx.id} className="srv-entry-item">
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="srv-entry-top">
+                          <span className="ticket-pill">{tx.tx_code}</span>
+                          <strong>{tx.product_name}</strong>
+                          <span className="package-tag" style={{ marginBottom: 0 }}>
+                            {tx.status}
+                          </span>
+                        </div>
+                        <div className="srv-entry-meta">
+                          {tx.operator} • Tujuan: <strong>{tx.target_number}</strong> • Bayar:{' '}
+                          <strong>Rp {Number(tx.sell_price || 0).toLocaleString('id-ID')}</strong> ({tx.payment_method}) • Margin: Rp{' '}
+                          {Number(tx.margin || 0).toLocaleString('id-ID')}
+                        </div>
+                      </div>
+
+                      <div className="srv-entry-actions" style={{ flexWrap: 'wrap' }}>
+                        <select
+                          aria-label={`Status transaksi ${tx.tx_code}`}
+                          className="form-control"
+                          style={{ width: 'auto', minHeight: 38, fontSize: 12 }}
+                          disabled={busyId === `ppob-${tx.id}`}
+                          value={tx.status}
+                          onChange={(e) => handleUpdatePpobStatus(tx.id, e.target.value)}
+                        >
+                          {[
+                            'Menunggu Pembayaran',
+                            'Menunggu Konfirmasi',
+                            'Sedang Diproses',
+                            'Berhasil',
+                            'Gagal',
+                            'Refund',
+                          ].map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

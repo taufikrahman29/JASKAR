@@ -205,12 +205,41 @@ export function initSchema() {
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS ppob_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tx_code TEXT UNIQUE NOT NULL,
+      category TEXT NOT NULL,
+      operator TEXT NOT NULL,
+      target_number TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      product_name TEXT NOT NULL,
+      base_cost INTEGER NOT NULL DEFAULT 0,
+      sell_price INTEGER NOT NULL DEFAULT 0,
+      margin INTEGER NOT NULL DEFAULT 0,
+      payment_method TEXT NOT NULL DEFAULT 'QRIS',
+      status TEXT NOT NULL DEFAULT 'Menunggu Konfirmasi',
+      customer_name TEXT DEFAULT '',
+      customer_wa TEXT DEFAULT '',
+      admin_note TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS ppob_favorites (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      label TEXT NOT NULL,
+      target_number TEXT NOT NULL,
+      operator TEXT DEFAULT '',
+      created_at TEXT NOT NULL
+    );
   `);
 
   // Safe migrations for existing jaskar.db
   ensureColumn('users', 'avatar_url', "TEXT DEFAULT ''");
   ensureColumn('users', 'status_avail', "TEXT DEFAULT 'siap'");
   ensureColumn('orders', 'destination', "TEXT DEFAULT ''");
+  ensureColumn('orders', 'service_details_json', "TEXT DEFAULT '{}'");
   ensureColumn('reviews', 'assigned_member_id', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'assigned_member_name', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'feedback', "TEXT DEFAULT ''");

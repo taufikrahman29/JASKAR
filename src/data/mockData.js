@@ -27,6 +27,8 @@ export const PROMO_SLIDES = [
 
 export const CATEGORY_FILTERS = [
   'Semua Layanan',
+  'Pulsa & Digital',
+  'Kebersihan',
   'Transportasi',
   'Belanja & Kuliner',
   'Pengiriman',
@@ -35,6 +37,56 @@ export const CATEGORY_FILTERS = [
 ];
 
 export const SERVICES = [
+  {
+    id: 'srv-pulsa',
+    name: 'JASKAR PULSA',
+    category: 'Pulsa & Digital',
+    theme: 'ice',
+    accentColor: '#0B63F6',
+    basePrice: 6000,
+    duration: '1–5 menit',
+    available: true,
+    desc: 'Isi pulsa semua operator, paket data internet, token listrik PLN, dan voucher game lebih mudah.',
+    facilities: [
+      'Deteksi operator otomatis & format nomor HP/PLN',
+      'Kode transaksi unik & struk pembayaran digital',
+      'Simpan nomor favorit & fitur beli ulang cepat',
+    ],
+    terms: [
+      'Pastikan nomor HP atau ID Pelanggan PLN sudah benar sebelum bayar.',
+      'Transaksi diproses setelah verifikasi pembayaran oleh admin/provider.',
+    ],
+    variants: [
+      { id: 'pls-1', name: 'Pulsa Reguler Semua Operator', eta: '1–5 menit' },
+      { id: 'pls-2', name: 'Paket Data Internet Harian / Bulanan', eta: '1–5 menit' },
+      { id: 'pls-3', name: 'Token Listrik PLN Prabayar', eta: '1–5 menit' },
+    ],
+  },
+  {
+    id: 'srv-kebersihan',
+    name: 'JASA KEBERSIHAN',
+    category: 'Kebersihan',
+    theme: 'mint',
+    accentColor: '#059669',
+    basePrice: null,
+    duration: '1–4 jam',
+    available: true,
+    desc: 'Layanan kebersihan rumah, kamar mandi, halaman, kos, kantor, hingga pasca-acara — Bersih, Rapi, Nyaman.',
+    facilities: [
+      'Checklist pekerjaan rapi & dokumentasi sebelum-sesudah',
+      'Pilihan paket Basic, Standard, hingga Premium',
+      'Penjadwalan fleksibel (harian, mingguan, bulanan)',
+    ],
+    terms: [
+      'Harga ditentukan berdasarkan luas & kondisi lokasi setelah estimasi admin.',
+      'Unggah foto kondisi lokasi untuk mempermudah estimasi tim.',
+    ],
+    variants: [
+      { id: 'kbr-1', name: 'Paket Basic (Bersih Ringan / 1 Ruangan)', eta: '1–2 jam' },
+      { id: 'kbr-2', name: 'Paket Standard (Rumah / Kamar Mandi / Halaman)', eta: '2–3 jam' },
+      { id: 'kbr-3', name: 'Paket Premium (Menyeluruh / Pasca-Acara)', eta: '3–4 jam' },
+    ],
+  },
   {
     id: 'srv-ojek',
     name: 'Ojek Lokal Cikancung',
@@ -321,4 +373,61 @@ export const VILLAGES = [
   'Desa Mekarlaksana',
   'Desa Srirahayu',
   'Desa Tanjunglaya',
+];
+
+export const PULSA_CATEGORIES = [
+  { id: 'pulsa', label: 'Pulsa Reguler' },
+  { id: 'data', label: 'Paket Data' },
+  { id: 'pln', label: 'Token PLN' },
+  { id: 'game', label: 'Voucher Game' },
+  { id: 'transfer', label: 'Pulsa Transfer' },
+];
+
+export const PULSA_OPERATORS = [
+  { id: 'telkomsel', name: 'Telkomsel', prefixes: ['0811', '0812', '0813', '0821', '0822', '0823', '0851', '0852', '0853'] },
+  { id: 'indosat', name: 'Indosat IM3', prefixes: ['0814', '0815', '0816', '0855', '0856', '0857', '0858'] },
+  { id: 'xl', name: 'XL Axiata', prefixes: ['0817', '0818', '0819', '0859', '0877', '0878'] },
+  { id: 'axis', name: 'AXIS', prefixes: ['0831', '0832', '0833', '0838'] },
+  { id: 'tri', name: 'Tri (3)', prefixes: ['0895', '0896', '0897', '0898', '0899'] },
+  { id: 'smartfren', name: 'Smartfren', prefixes: ['0881', '0882', '0883', '0884', '0885', '0886', '0887', '0888', '0889'] },
+  { id: 'pln', name: 'PLN Prabayar', prefixes: [] },
+  { id: 'game', name: 'Voucher Game', prefixes: [] },
+];
+
+export const PULSA_PRODUCTS = [
+  { id: 'p-5', category: 'pulsa', name: 'Pulsa 5.000', baseCost: 5500, price: 6500 },
+  { id: 'p-10', category: 'pulsa', name: 'Pulsa 10.000', baseCost: 10300, price: 11500 },
+  { id: 'p-20', category: 'pulsa', name: 'Pulsa 20.000', baseCost: 20100, price: 21500 },
+  { id: 'p-25', category: 'pulsa', name: 'Pulsa 25.000', baseCost: 25000, price: 26500 },
+  { id: 'p-50', category: 'pulsa', name: 'Pulsa 50.000', baseCost: 49500, price: 51500 },
+  { id: 'p-100', category: 'pulsa', name: 'Pulsa 100.000', baseCost: 98500, price: 101500 },
+  { id: 'd-3gb', category: 'data', name: 'Data 3 GB / 7 Hari', baseCost: 13500, price: 15500 },
+  { id: 'd-7gb', category: 'data', name: 'Data 7 GB / 30 Hari', baseCost: 27000, price: 30000 },
+  { id: 'd-15gb', category: 'data', name: 'Data 15 GB / 30 Hari', baseCost: 46000, price: 50000 },
+  { id: 'd-30gb', category: 'data', name: 'Data 30 GB / 30 Hari', baseCost: 75000, price: 80000 },
+  { id: 'pln-20', category: 'pln', name: 'Token PLN 20.000', baseCost: 20500, price: 22500 },
+  { id: 'pln-50', category: 'pln', name: 'Token PLN 50.000', baseCost: 50500, price: 52500 },
+  { id: 'pln-100', category: 'pln', name: 'Token PLN 100.000', baseCost: 100500, price: 102500 },
+  { id: 'pln-200', category: 'pln', name: 'Token PLN 200.000', baseCost: 200500, price: 203000 },
+  { id: 'g-ml86', category: 'game', name: 'Mobile Legends 86 Diamonds', baseCost: 19500, price: 22000 },
+  { id: 'g-ff140', category: 'game', name: 'Free Fire 140 Diamonds', baseCost: 18500, price: 21000 },
+  { id: 'g-pubg60', category: 'game', name: 'PUBG Mobile 60 UC', baseCost: 14000, price: 16500 },
+  { id: 't-25', category: 'transfer', name: 'Pulsa Transfer 25.000', baseCost: 23500, price: 25500 },
+  { id: 't-50', category: 'transfer', name: 'Pulsa Transfer 50.000', baseCost: 47000, price: 49500 },
+];
+
+export const CLEANING_TYPES = [
+  'Kebersihan Rumah',
+  'Kebersihan Kamar Mandi',
+  'Kebersihan Halaman Rumah',
+  'Kebersihan Kos-Kosan',
+  'Kebersihan Kantor',
+  'Kebersihan Pasca-Acara',
+  'Cuci & Bersih-Bersih Umum',
+];
+
+export const CLEANING_PACKAGES = [
+  { id: 'Basic', label: 'Basic', desc: 'Sapu, pel, lap debu & rapikan ruangan utama.' },
+  { id: 'Standard', label: 'Standard', desc: 'Termasuk kamar mandi, dapur, dan buang sampah.' },
+  { id: 'Premium', label: 'Premium', desc: 'Pembersihan mendalam + halaman & dokumentasi penuh.' },
 ];

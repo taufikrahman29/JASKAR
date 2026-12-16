@@ -14,7 +14,7 @@ import {
   seedUsersAndThreads,
   verifyPassword,
 } from './db.js';
-import { ADMIN_CONTACTS, SERVICES } from '../src/data/mockData.js';
+import { ADMIN_CONTACTS, PULSA_PRODUCTS, SERVICES } from '../src/data/mockData.js';
 
 initSchema();
 seedUsersAndThreads();
@@ -227,6 +227,13 @@ function hydrateOrder(orderRow, includeInternal = false) {
     village: orderRow.village,
     address: orderRow.address,
     destination: orderRow.destination || '',
+    serviceDetails: (() => {
+      try {
+        return JSON.parse(orderRow.service_details_json || '{}');
+      } catch {
+        return {};
+      }
+    })(),
     scheduleDate: orderRow.schedule_date,
     scheduleTime: orderRow.schedule_time,
     description: orderRow.description,
@@ -939,6 +946,7 @@ app.post('/api/orders', (req, res) => {
     description,
     notes = '',
     photoUrl = '',
+    serviceDetails = {},
     preferredAdminId,
   } = req.body || {};
 
@@ -980,10 +988,10 @@ app.post('/api/orders', (req, res) => {
       .prepare(
         `INSERT INTO orders (
           ticket_code, customer_name, customer_wa, service_id, service_name,
-          category, package_id, package_label, village, address, destination,
+          category, package_id, package_label, village, address, destination, service_details_json,
           schedule_date, schedule_time, description, notes, photo_url,
           status, admin_id, admin_name, admin_wa, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         ticketCode,
@@ -997,6 +1005,7 @@ app.post('/api/orders', (req, res) => {
         village.trim(),
         address.trim(),
         String(destination || '').trim(),
+        JSON.stringify(serviceDetails && typeof serviceDetails === 'object' ? serviceDetails : {}),
         scheduleDate.trim(),
         scheduleTime.trim(),
         description.trim(),
@@ -1203,6 +1212,19 @@ app.get('/api/admin/dashboard', requireRole('admin'), (req, res) => {
     .prepare('SELECT COUNT(*) AS cnt FROM notifications WHERE is_read = 0')
     .get().cnt;
 
+  const ppobTransactions = db
+    .prepare('SELECT * FROM ppob_transactions ORDER BY id DESC LIMIT 100')
+    .all();
+  const ppobSuccessful = ppobTransactions.filter((t) => t.status === 'Berhasil');
+  const ppobSummary = {
+    totalTx: ppobTransactions.length,
+    pendingCount: ppobTransactions.filter(
+      (t) => t.status === 'Menunggu Pembayaran' || t.status === 'Menunggu Konfirmasi' || t.status === 'Sedang Diproses'
+    ).length,
+    totalOmzet: ppobSuccessful.reduce((acc, t) => acc + Number(t.sell_price || 0), 0),
+    totalMargin: ppobSuccessful.reduce((acc, t) => acc + Number(t.margin || 0), 0),
+  };
+
   res.json({
     stats,
     orders: filteredRows.map((r) => hydrateOrder(r, true)),
@@ -1210,6 +1232,8 @@ app.get('/api/admin/dashboard', requireRole('admin'), (req, res) => {
     reviews: filteredReviews,
     serviceSatisfaction: satisfaction.serviceSatisfaction,
     serviceRatings: satisfaction.manualRatings,
+    ppobTransactions,
+    ppobSummary,
     botConfig: getBotConfig(),
     activeDutyAdminId: getActiveDutyAdminId(),
     dutyAdmins: getDutyAdminsWithStatus(),
@@ -1718,6 +1742,156 @@ app.patch('/api/admin/bot/config', requireRole('admin'), (req, res) => {
     'Memperbarui konfigurasi Bot Asisten JASA KARTA'
   );
   return res.json({ ok: true, botConfig: getBotConfig() });
+});
+
+/* ==================== JASKAR PULSA (PPOB) ==================== */
+
+app.get('/api/ppob/transactions', (_req, res) => {
+  const rows = db
+    .prepare('SELECT * FROM ppob_transactions ORDER BY id DESC LIMIT 50')
+    .all();
+  res.json(rows);
+});
+
+app.post('/api/ppob/transactions', (req, res) => {
+  const {
+    category = 'pulsa',
+    operator = '',
+    targetNumber = '',
+    productId = '',
+    paymentMethod = 'QRIS',
+    customerName = '',
+    customerWa = '',
+  } = req.body || {};
+
+  const cleanTarget = String(targetNumber).replace(/\s+/g, '');
+  if (!cleanTarget || cleanTarget.length < 6 || cleanTarget.length > 20) {
+    return res
+      .status(400)
+      .json({ error: 'Nomor HP / ID Pelanggan PLN tidak valid (6–20 karakter).' });
+  }
+
+  const product = PULSA_PRODUCTS.find((p) => p.id === productId);
+  if (!product) {
+    return res.status(400).json({ error: 'Produk JASKAR PULSA tidak ditemukan.' });
+  }
+
+  const now = new Date().toISOString();
+  const d = new Date();
+  const yy = String(d.getFullYear()).slice(-2);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const count = db.prepare('SELECT COUNT(*) AS cnt FROM ppob_transactions').get().cnt + 1;
+  const txCode = `JKP-${yy}${mm}-${String(count).padStart(4, '0')}`;
+
+  const margin = Math.max(0, Number(product.price) - Number(product.baseCost));
+  const initialStatus =
+    paymentMethod === 'Tunai / COD' ? 'Menunggu Konfirmasi' : 'Menunggu Pembayaran';
+
+  const result = db
+    .prepare(
+      `INSERT INTO ppob_transactions (
+        tx_code, category, operator, target_number, product_id, product_name,
+        base_cost, sell_price, margin, payment_method, status, customer_name, customer_wa, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      txCode,
+      String(category || product.category),
+      String(operator || 'Umum').trim(),
+      cleanTarget,
+      product.id,
+      product.name,
+      product.baseCost,
+      product.price,
+      margin,
+      String(paymentMethod || 'QRIS'),
+      initialStatus,
+      String(customerName || 'Warga Cikancung').trim(),
+      String(customerWa || '').trim(),
+      now,
+      now
+    );
+
+  addNotification(
+    `Transaksi JASKAR PULSA (${txCode})`,
+    `${product.name} untuk ${cleanTarget} (${initialStatus}).`,
+    'pesanan',
+    txCode
+  );
+
+  const created = db
+    .prepare('SELECT * FROM ppob_transactions WHERE id = ?')
+    .get(Number(result.lastInsertRowid));
+  return res.status(201).json(created);
+});
+
+app.get('/api/ppob/favorites', (_req, res) => {
+  const rows = db.prepare('SELECT * FROM ppob_favorites ORDER BY id DESC LIMIT 20').all();
+  res.json(rows);
+});
+
+app.post('/api/ppob/favorites', (req, res) => {
+  const { label = '', targetNumber = '', operator = '' } = req.body || {};
+  const cleanNum = String(targetNumber).trim();
+  if (!label.trim() || !cleanNum) {
+    return res.status(400).json({ error: 'Nama label dan nomor wajib diisi.' });
+  }
+  const result = db
+    .prepare(
+      `INSERT INTO ppob_favorites (label, target_number, operator, created_at) VALUES (?, ?, ?, ?)`
+    )
+    .run(label.trim(), cleanNum, String(operator || '').trim(), new Date().toISOString());
+  const created = db
+    .prepare('SELECT * FROM ppob_favorites WHERE id = ?')
+    .get(Number(result.lastInsertRowid));
+  return res.status(201).json(created);
+});
+
+app.delete('/api/ppob/favorites/:id', (req, res) => {
+  db.prepare('DELETE FROM ppob_favorites WHERE id = ?').run(Number(req.params.id));
+  return res.json({ ok: true });
+});
+
+app.patch('/api/admin/ppob/:id', requireRole('admin'), (req, res) => {
+  const id = Number(req.params.id);
+  const { status, adminNote } = req.body || {};
+  const existing = db.prepare('SELECT * FROM ppob_transactions WHERE id = ?').get(id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Transaksi PPOB tidak ditemukan.' });
+  }
+  const allowed = [
+    'Menunggu Pembayaran',
+    'Menunggu Konfirmasi',
+    'Sedang Diproses',
+    'Berhasil',
+    'Gagal',
+    'Refund',
+  ];
+  const nextStatus = status && allowed.includes(status) ? status : existing.status;
+  const nextNote = adminNote !== undefined ? String(adminNote).trim() : existing.admin_note;
+  const now = new Date().toISOString();
+
+  db.prepare(
+    `UPDATE ppob_transactions SET status = ?, admin_note = ?, updated_at = ? WHERE id = ?`
+  ).run(nextStatus, nextNote, now, id);
+
+  logActivity(
+    req.user.id,
+    req.user.display_name,
+    'UPDATE_PPOB',
+    existing.tx_code,
+    `${existing.product_name} (${existing.target_number}) → ${nextStatus}`
+  );
+
+  addNotification(
+    `JASKAR PULSA ${existing.tx_code}`,
+    `Status ${existing.product_name} (${existing.target_number}) diperbarui menjadi ${nextStatus}.`,
+    'pesanan',
+    existing.tx_code
+  );
+
+  const updated = db.prepare('SELECT * FROM ppob_transactions WHERE id = ?').get(id);
+  return res.json(updated);
 });
 
 app.post('/api/admin/backup', requireRole('admin'), (_req, res) => {

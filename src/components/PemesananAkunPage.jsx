@@ -31,6 +31,8 @@ import {
 import {
   ADMIN_CONTACTS,
   CATEGORY_FILTERS,
+  CLEANING_PACKAGES,
+  CLEANING_TYPES,
   SERVICES,
   VILLAGES,
 } from '../data/mockData';
@@ -162,6 +164,7 @@ export default function PemesananAkunPage({
   const [customTime, setCustomTime] = useState('');
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
+  const [serviceDetails, setServiceDetails] = useState({});
   const [photoPreview, setPhotoPreview] = useState('');
   const [photoName, setPhotoName] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -368,6 +371,7 @@ export default function PemesananAkunPage({
         description: description.trim(),
         notes: notes.trim(),
         photoUrl: uploadedPhotoUrl,
+        serviceDetails,
         preferredAdminId: selectedAdmin.id,
       });
 
@@ -841,6 +845,262 @@ export default function PemesananAkunPage({
                 <div className="field-error">{errors.serviceTime}</div>
               )}
             </div>
+
+            {/* Dynamic Category-Specific Fields */}
+            {category === 'Kebersihan' && (
+              <div className="booking-dynamic-box">
+                <div className="booking-card-head" style={{ marginBottom: 8 }}>
+                  <Sparkles size={15} color="#059669" />
+                  <span>Detail Layanan JASA KEBERSIHAN</span>
+                </div>
+                <div className="booking-two-col">
+                  <div className="form-group">
+                    <label className="form-label">Jenis Kebersihan</label>
+                    <select
+                      className="form-control"
+                      value={serviceDetails.cleaningType || CLEANING_TYPES[0]}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, cleaningType: e.target.value }))
+                      }
+                    >
+                      {CLEANING_TYPES.map((ct) => (
+                        <option key={ct} value={ct}>
+                          {ct}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Paket Kebersihan</label>
+                    <select
+                      className="form-control"
+                      value={serviceDetails.cleaningPackage || CLEANING_PACKAGES[0].id}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, cleaningPackage: e.target.value }))
+                      }
+                    >
+                      {CLEANING_PACKAGES.map((cp) => (
+                        <option key={cp.id} value={cp.id}>
+                          {cp.label} — {cp.desc}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Luas / Ukuran Lokasi</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Contoh: 4x5 m / 2 kamar"
+                      value={serviceDetails.areaSize || ''}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, areaSize: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Jadwal Rutin</label>
+                    <select
+                      className="form-control"
+                      value={serviceDetails.frequency || 'Sekali Layanan'}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, frequency: e.target.value }))
+                      }
+                    >
+                      <option value="Sekali Layanan">Sekali Layanan</option>
+                      <option value="Harian">Rutin Harian</option>
+                      <option value="Mingguan">Rutin Mingguan</option>
+                      <option value="Bulanan">Rutin Bulanan</option>
+                    </select>
+                  </div>
+                </div>
+                <div style={{ fontSize: 11.5, color: '#047857', fontWeight: 600 }}>
+                  Estimasi biaya kebersihan ditentukan admin berdasarkan luas dan kondisi lokasi.
+                </div>
+              </div>
+            )}
+
+            {category === 'Transportasi' && (
+              <div className="booking-dynamic-box">
+                <div className="booking-card-head" style={{ marginBottom: 8 }}>
+                  <Sparkles size={15} color="#6D28D9" />
+                  <span>Detail Transportasi</span>
+                </div>
+                <div className="booking-two-col">
+                  <div className="form-group">
+                    <label className="form-label">Jenis Perjalanan</label>
+                    <select
+                      className="form-control"
+                      value={serviceDetails.tripType || 'Sekali Jalan'}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, tripType: e.target.value }))
+                      }
+                    >
+                      <option value="Sekali Jalan">Sekali Jalan</option>
+                      <option value="Pulang-Pergi">Pulang-Pergi (PP)</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Nama Siswa / Penumpang</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Opsional (wajib untuk Antar Sekolah)"
+                      value={serviceDetails.passengerName || ''}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, passengerName: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {category === 'Belanja & Kuliner' && (
+              <div className="booking-dynamic-box">
+                <div className="booking-card-head" style={{ marginBottom: 8 }}>
+                  <Sparkles size={15} color="#0284C7" />
+                  <span>Detail Belanja / Kuliner</span>
+                </div>
+                <div className="booking-two-col">
+                  <div className="form-group">
+                    <label className="form-label">Perkiraan Anggaran Belanja</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Contoh: Rp 100.000"
+                      value={serviceDetails.budget || ''}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, budget: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Alternatif Jika Barang Kosong</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Contoh: Hubungi via WA terlebih dahulu"
+                      value={serviceDetails.alternative || ''}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, alternative: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {category === 'Pengiriman' && (
+              <div className="booking-dynamic-box">
+                <div className="booking-card-head" style={{ marginBottom: 8 }}>
+                  <Sparkles size={15} color="#E11D48" />
+                  <span>Detail Penerima Paket</span>
+                </div>
+                <div className="booking-two-col">
+                  <div className="form-group">
+                    <label className="form-label">Nama Penerima</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Nama penerima paket/dokumen"
+                      value={serviceDetails.recipientName || ''}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, recipientName: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Nomor HP Penerima</label>
+                    <input
+                      type="tel"
+                      className="form-control"
+                      placeholder="08xxxxxxxxxx"
+                      value={serviceDetails.recipientPhone || ''}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, recipientPhone: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {category === 'Kesehatan' && (
+              <div className="booking-dynamic-box">
+                <div className="booking-card-head" style={{ marginBottom: 8 }}>
+                  <Sparkles size={15} color="#EA580C" />
+                  <span>Detail Layanan Kesehatan</span>
+                </div>
+                <div className="booking-two-col">
+                  <div className="form-group">
+                    <label className="form-label">Nama Pasien / Pelanggan</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Nama pasien"
+                      value={serviceDetails.patientName || ''}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, patientName: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Nama Apotek / Klinik / Puskesmas</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Contoh: Puskesmas Cikancung"
+                      value={serviceDetails.facilityName || ''}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, facilityName: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+                <div style={{ fontSize: 11, color: '#9A3412', fontWeight: 600 }}>
+                  Catatan: Layanan pendampingan bukan pengganti ambulans/tenaga medis darurat.
+                </div>
+              </div>
+            )}
+
+            {category === 'Jasa Angkut' && (
+              <div className="booking-dynamic-box">
+                <div className="booking-card-head" style={{ marginBottom: 8 }}>
+                  <Sparkles size={15} color="#0284C7" />
+                  <span>Detail Jasa Angkut & Pindahan</span>
+                </div>
+                <div className="booking-two-col">
+                  <div className="form-group">
+                    <label className="form-label">Jumlah Tenaga Angkut</label>
+                    <select
+                      className="form-control"
+                      value={serviceDetails.crewCount || '2 Orang'}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, crewCount: e.target.value }))
+                      }
+                    >
+                      <option value="1 Orang">1 Orang</option>
+                      <option value="2 Orang">2 Orang</option>
+                      <option value="3+ Orang">3+ Orang (Tim Besar)</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Kebutuhan Kendaraan</label>
+                    <select
+                      className="form-control"
+                      value={serviceDetails.vehicleNeed || 'Tanpa Armada (Tenaga Saja)'}
+                      onChange={(e) =>
+                        setServiceDetails((d) => ({ ...d, vehicleNeed: e.target.value }))
+                      }
+                    >
+                      <option value="Tanpa Armada (Tenaga Saja)">Tanpa Armada (Tenaga Saja)</option>
+                      <option value="Perlu Armada Pikap">Perlu Armada Pikap</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'flex', gap: 8 }}>
               <button

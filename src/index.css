@@ -5649,6 +5649,61 @@ select {
   color: #475569;
 }
 
+/* JASKAR PULSA & Dynamic Category Booking */
+.ppob-product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 600px) {
+  .ppob-product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ppob-prod-card {
+  border: 1.5px solid #dbe3ef;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 10px 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+
+.ppob-prod-card:hover {
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+}
+
+.ppob-prod-card.active {
+  border-color: #0b63f6;
+  background: #eff6ff;
+  box-shadow: 0 4px 12px rgba(11, 99, 246, 0.14);
+}
+
+.ppob-prod-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.ppob-prod-price {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0b63f6;
+  margin-top: 3px;
+}
+
+.booking-dynamic-box {
+  background: #f8fbff;
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
 /* Voice Notification Box & Animated Sound Equalizer */
 .voice-notif-box {
   margin-top: 10px;

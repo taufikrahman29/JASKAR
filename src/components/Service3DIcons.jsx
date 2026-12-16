@@ -2,6 +2,59 @@ export default function Service3DIcon({ id, size = 34 }) {
   const uid = id;
 
   switch (id) {
+    /* 0A. JASKAR PULSA — 3D Smartphone & Signal Bolt */
+    case 'srv-pulsa':
+      return (
+        <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id={`${uid}-phone`} x1="12" y1="6" x2="36" y2="42" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#60A5FA" />
+              <stop offset="50%" stopColor="#2563EB" />
+              <stop offset="100%" stopColor="#0C2F75" />
+            </linearGradient>
+            <linearGradient id={`${uid}-bolt`} x1="18" y1="14" x2="30" y2="33" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FEF08A" />
+              <stop offset="100%" stopColor="#F59E0B" />
+            </linearGradient>
+            <filter id={`${uid}-sh`} x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="3" stdDeviation="2" floodColor="#1E3A8A" floodOpacity="0.32" />
+            </filter>
+          </defs>
+          <ellipse cx="24" cy="42" rx="12" ry="2.6" fill="#1E3A8A" opacity="0.16" />
+          <g filter={`url(#${uid}-sh)`}>
+            <rect x="13" y="6" width="22" height="34" rx="5.5" fill={`url(#${uid}-phone)`} />
+            <rect x="15.5" y="9.5" width="17" height="24.5" rx="3" fill="#EFF6FF" />
+            <path d="M25.5 13L18.5 23H23.5L21.8 31L29.5 20.5H24.2L25.5 13Z" fill={`url(#${uid}-bolt)`} />
+            <circle cx="24" cy="36.8" r="1.4" fill="#93C5FD" />
+          </g>
+        </svg>
+      );
+
+    /* 0B. JASA KEBERSIHAN — 3D Sparkle Broom & Bucket */
+    case 'srv-kebersihan':
+      return (
+        <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id={`${uid}-clean`} x1="10" y1="10" x2="38" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#6EE7B7" />
+              <stop offset="55%" stopColor="#10B981" />
+              <stop offset="100%" stopColor="#047857" />
+            </linearGradient>
+            <filter id={`${uid}-sh`} x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="3" stdDeviation="2" floodColor="#065F46" floodOpacity="0.3" />
+            </filter>
+          </defs>
+          <ellipse cx="24" cy="41.5" rx="13" ry="2.6" fill="#065F46" opacity="0.16" />
+          <g filter={`url(#${uid}-sh)`}>
+            <path d="M12 18H36L33 38C32.7 39.7 31.3 41 29.5 41H18.5C16.7 41 15.3 39.7 15 38L12 18Z" fill={`url(#${uid}-clean)`} />
+            <ellipse cx="24" cy="18" rx="12.5" ry="3.5" fill="#A7F3D0" stroke="#059669" strokeWidth="1.5" />
+            <path d="M16 17C16 11.5 19.6 8 24 8C28.4 8 32 11.5 32 17" stroke="#047857" strokeWidth="2.6" strokeLinecap="round" />
+            <path d="M24 23L25.6 26.8L29.5 28.2L25.6 29.6L24 33.5L22.4 29.6L18.5 28.2L22.4 26.8L24 23Z" fill="#FEF08A" />
+            <circle cx="35" cy="11" r="2.2" fill="#FDE047" />
+          </g>
+        </svg>
+      );
+
     /* 1. Ojek Lokal Cikancung — 3D Glossy Helmet / Motor */
     case 'srv-ojek':
       return (

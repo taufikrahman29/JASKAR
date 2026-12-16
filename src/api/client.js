@@ -188,7 +188,28 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ adminId }),
     }),
+  updateAdminPpob: (id, payload) =>
+    request(`/api/admin/ppob/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   createBackup: () => request('/api/admin/backup', { method: 'POST' }),
+
+  // JASKAR PULSA (PPOB)
+  getPpobTransactions: () => request('/api/ppob/transactions'),
+  createPpobTransaction: (payload) =>
+    request('/api/ppob/transactions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getPpobFavorites: () => request('/api/ppob/favorites'),
+  savePpobFavorite: (payload) =>
+    request('/api/ppob/favorites', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deletePpobFavorite: (id) =>
+    request(`/api/ppob/favorites/${id}`, { method: 'DELETE' }),
 
   // Customer Bot
   getBotConfig: () => request('/api/bot/config'),
