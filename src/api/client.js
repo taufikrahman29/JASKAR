@@ -1,13 +1,40 @@
+const TOKEN_KEY = 'jaskar_auth_token_v1';
+
+function getStoredToken() {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function setStoredToken(token) {
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+    } else {
+      sessionStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 async function request(path, options = {}) {
+  const token = getStoredToken();
   const res = await fetch(path, {
     credentials: 'include',
+    ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
-    ...options,
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/auth/login') {
+    setStoredToken('');
+  }
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status})`);
   }
@@ -21,12 +48,18 @@ export const api = {
 
   // Auth
   getMe: () => request('/api/auth/me'),
-  login: (username, password) =>
-    request('/api/auth/login', {
+  login: async (username, password) => {
+    const data = await request('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
-    }),
-  logout: () => request('/api/auth/logout', { method: 'POST' }),
+    });
+    if (data?.token) setStoredToken(data.token);
+    return data;
+  },
+  logout: async () => {
+    setStoredToken('');
+    return request('/api/auth/logout', { method: 'POST' });
+  },
 
   // Upload
   uploadPhoto: (filename, dataUrl) =>

@@ -23,6 +23,44 @@ const app = express();
 const PORT = Number(process.env.PORT || 3001);
 const SESSION_COOKIE = 'jaskar_sid';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24;
+const SESSION_SECRET =
+  process.env.SESSION_SECRET ||
+  process.env.JASKAR_SESSION_SECRET ||
+  `jaskar-cikancung-2026-${process.env.JASKAR_MASTER_PASS || 'Ketuajaskar'}`;
+
+function createSignedToken(user, expiresAt) {
+  const payload = Buffer.from(
+    JSON.stringify({ uid: user.id, role: user.role, exp: expiresAt }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySignedToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed?.uid || !parsed?.exp || parsed.exp < Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 app.use(express.json({ limit: '8mb' }));
 app.use('/uploads', express.static(UPLOADS_DIR));
@@ -45,41 +83,59 @@ function attachUser(req, _res, next) {
   const bearer = req.headers.authorization?.startsWith('Bearer ')
     ? req.headers.authorization.slice(7).trim()
     : '';
-  const token = cookies[SESSION_COOKIE] || bearer;
+  const token = bearer || cookies[SESSION_COOKIE];
   if (!token) {
     req.user = null;
     return next();
   }
 
-  const row = db
-    .prepare(
-      `SELECT s.token, s.expires_at, u.id, u.username, u.role, u.display_name, u.phone, u.wa_number,
-              u.unit, u.specialty, u.village, u.avatar_url, u.status_avail, u.available
-       FROM sessions s
-       JOIN users u ON u.id = s.user_id
-       WHERE s.token = ?`
-    )
-    .get(token);
+  let userRow = null;
+  const signed = verifySignedToken(token);
+  if (signed) {
+    userRow = db
+      .prepare(
+        `SELECT id, username, role, display_name, phone, wa_number,
+                unit, specialty, village, avatar_url, status_avail, available
+         FROM users WHERE id = ?`
+      )
+      .get(signed.uid);
+  } else {
+    const row = db
+      .prepare(
+        `SELECT s.token, s.expires_at, u.id, u.username, u.role, u.display_name, u.phone, u.wa_number,
+                u.unit, u.specialty, u.village, u.avatar_url, u.status_avail, u.available
+         FROM sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.token = ?`
+      )
+      .get(token);
 
-  if (!row || row.expires_at < Date.now()) {
-    if (row) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    if (!row || row.expires_at < Date.now()) {
+      if (row) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+      req.user = null;
+      return next();
+    }
+    userRow = row;
+  }
+
+  if (!userRow) {
     req.user = null;
     return next();
   }
 
   req.user = {
-    id: row.id,
-    username: row.username,
-    role: row.role,
-    display_name: row.display_name,
-    phone: row.phone,
-    wa_number: row.wa_number,
-    unit: row.unit,
-    specialty: row.specialty,
-    village: row.village,
-    avatar_url: row.avatar_url,
-    status_avail: row.status_avail || 'siap',
-    available: Boolean(row.available),
+    id: userRow.id,
+    username: userRow.username,
+    role: userRow.role,
+    display_name: userRow.display_name,
+    phone: userRow.phone,
+    wa_number: userRow.wa_number,
+    unit: userRow.unit,
+    specialty: userRow.specialty,
+    village: userRow.village,
+    avatar_url: userRow.avatar_url,
+    status_avail: userRow.status_avail || 'siap',
+    available: Boolean(userRow.available),
   };
   req.sessionToken = token;
   return next();
@@ -720,24 +776,34 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(401).json({ error: 'ID atau password salah.' });
   }
 
-  const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = Date.now() + SESSION_TTL_MS;
+  const token = createSignedToken(user, expiresAt);
   const now = new Date().toISOString();
 
-  db.prepare(
-    `INSERT INTO sessions (token, user_id, role, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`
-  ).run(token, user.id, user.role, expiresAt, now);
+  try {
+    db.prepare(
+      `INSERT OR REPLACE INTO sessions (token, user_id, role, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`
+    ).run(token, user.id, user.role, expiresAt, now);
+  } catch {
+    // Stateless HMAC token still works even if ephemeral storage is skipped
+  }
 
   logActivity(user.id, user.display_name, 'LOGIN', '', `Login sebagai ${user.role}`);
+
+  const isHttps =
+    IS_VERCEL ||
+    req.secure ||
+    req.headers['x-forwarded-proto'] === 'https';
 
   res.setHeader(
     'Set-Cookie',
     `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; Max-Age=${Math.floor(
       SESSION_TTL_MS / 1000
-    )}; SameSite=Lax`
+    )}; SameSite=Lax${isHttps ? '; Secure' : ''}`
   );
 
   res.json({
+    token,
     user: {
       id: user.id,
       username: user.username,
@@ -757,11 +823,19 @@ app.post('/api/auth/login', (req, res) => {
 
 app.post('/api/auth/logout', (req, res) => {
   if (req.sessionToken) {
-    db.prepare('DELETE FROM sessions WHERE token = ?').run(req.sessionToken);
+    try {
+      db.prepare('DELETE FROM sessions WHERE token = ?').run(req.sessionToken);
+    } catch {
+      // ignore
+    }
   }
+  const isHttps =
+    IS_VERCEL ||
+    req.secure ||
+    req.headers['x-forwarded-proto'] === 'https';
   res.setHeader(
     'Set-Cookie',
-    `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax`
+    `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${isHttps ? '; Secure' : ''}`
   );
   res.json({ ok: true });
 });

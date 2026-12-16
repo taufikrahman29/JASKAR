@@ -190,6 +190,8 @@ export default function AdminPanel({
   const [newFaqKeyword, setNewFaqKeyword] = useState('');
   const [newFaqAnswer, setNewFaqAnswer] = useState('');
   const botScrollRef = useRef(null);
+  const onToastRef = useRef(onToast);
+  onToastRef.current = onToast;
 
   const fetchDashboard = useCallback(async () => {
     setIsLoading(true);
@@ -208,7 +210,7 @@ export default function AdminPanel({
         setBotConfigDraft(data.botConfig);
       }
     } catch (err) {
-      onToast?.(err.message || 'Gagal memuat dashboard admin.');
+      onToastRef.current?.(err.message || 'Gagal memuat dashboard admin.');
     } finally {
       setIsLoading(false);
     }
@@ -220,7 +222,6 @@ export default function AdminPanel({
     revMemberFilter,
     revPackageFilter,
     revTicketSearch,
-    onToast,
   ]);
 
   useEffect(() => {

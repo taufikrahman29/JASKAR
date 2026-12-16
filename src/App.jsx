@@ -114,7 +114,7 @@ export default function App() {
     }
   }, [selectedVillage, profile]);
 
-  const refreshAppData = useCallback(async () => {
+  const refreshAppData = useCallback(async (opts = {}) => {
     try {
       const [st, adm, revs, ords, notifs, thrs, meRes] = await Promise.all([
         api.getStats(),
@@ -131,7 +131,11 @@ export default function App() {
       setOrders(ords || []);
       setNotifications(notifs || []);
       setThreads(thrs || []);
-      setCurrentUser(meRes?.user || null);
+      if (meRes?.user) {
+        setCurrentUser(meRes.user);
+      } else if (!opts.preserveUser) {
+        setCurrentUser(null);
+      }
     } catch {
       // keep existing UI gracefully if backend unreachable briefly
     } finally {
@@ -400,9 +404,9 @@ export default function App() {
     return (
       <AdminLoginPage
         onBackToSite={exitHiddenAdmin}
-        onLoginSuccess={async (user) => {
+        onLoginSuccess={(user) => {
           setCurrentUser(user);
-          await refreshAppData();
+          refreshAppData({ preserveUser: true });
           triggerToast(`Selamat datang, ${user.display_name}!`);
         }}
       />
