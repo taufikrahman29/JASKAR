@@ -25,6 +25,7 @@ import {
 import { api } from '../api/client';
 import { compressImageFile } from '../utils/imageCompress';
 import PaymentCheckoutSection from './PaymentCheckoutSection';
+import RealtimeLocationPicker from './RealtimeLocationPicker';
 import {
   primeVoiceEngine,
   speakOrderSuccessVoice,
@@ -38,6 +39,71 @@ import {
   SERVICES,
   VILLAGES,
 } from '../data/mockData';
+
+const getDestinationConfig = (category, serviceId) => {
+  if (category === 'Pulsa & Digital') {
+    return {
+      required: false,
+      label: '',
+      placeholder: '',
+      hint: '',
+    };
+  }
+  if (serviceId === 'antar-jemput-sekolah') {
+    return {
+      required: true,
+      label: 'Sekolah / Alamat Tujuan *',
+      placeholder: 'Contoh: SDN Cikancung 01 / SMPN 1 Cikancung...',
+      hint: 'Masukkan nama sekolah atau alamat pengantaran siswa.',
+    };
+  }
+  if (serviceId === 'pendampingan-kesehatan') {
+    return {
+      required: true,
+      label: 'Rumah Sakit / Faskes Tujuan *',
+      placeholder: 'Contoh: Puskesmas Cikancung / RSUD Majalaya / RS AMC...',
+      hint: 'Masukkan nama rumah sakit, puskesmas, atau klinik tujuan.',
+    };
+  }
+  if (serviceId === 'tebus-obat') {
+    return {
+      required: true,
+      label: 'Apotek / Lokasi Pengantaran Obat *',
+      placeholder: 'Contoh: Apotek Cikancung -> antar ke Kp. Sukamulya...',
+      hint: 'Sebutkan nama apotek atau alamat pengantaran obat.',
+    };
+  }
+  if (category === 'Belanja & Kuliner') {
+    return {
+      required: true,
+      label: 'Pasar / Warung / Tujuan Pengantaran *',
+      placeholder: 'Contoh: Pasar Cikancung / Warung Bakso Mas Budi...',
+      hint: 'Tulis nama pasar, toko, warung, atau lokasi tujuan singkat.',
+    };
+  }
+  if (category === 'Pengiriman' || category === 'Jasa Angkut') {
+    return {
+      required: true,
+      label: 'Tujuan / Alamat Penerima *',
+      placeholder: 'Contoh: Kp. Cihanyir RT 02 (a.n. Ibu Siti) / Cicalengka...',
+      hint: 'Masukkan alamat tujuan atau lokasi bongkar/penerima singkat.',
+    };
+  }
+  if (category === 'Kebersihan') {
+    return {
+      required: true,
+      label: 'Lokasi Pekerjaan Kebersihan *',
+      placeholder: 'Contoh: Rumah di Kp. Cikancung RT 03 / Kantor Desa...',
+      hint: 'Tulis patokan atau nama tempat lokasi pekerjaan kebersihan.',
+    };
+  }
+  return {
+    required: true,
+    label: 'Tujuan / Keterangan Pengantaran *',
+    placeholder: 'Contoh: Pasar Cikancung / Stasiun Cicalengka / Alamat tujuan...',
+    hint: 'Masukkan nama tempat, lokasi tujuan, atau keterangan singkat.',
+  };
+};
 
 const TIME_SLOTS = [
   '08:00 WIB',
@@ -125,6 +191,9 @@ export default function PemesananAkunPage({
   const [whatsapp, setWhatsapp] = useState(defaultProfile?.phone || '');
   const [village, setVillage] = useState(defaultVillage || VILLAGES[0]);
   const [address, setAddress] = useState(defaultProfile?.address || '');
+  const [pickupLat, setPickupLat] = useState(null);
+  const [pickupLng, setPickupLng] = useState(null);
+  const [pickupMapUrl, setPickupMapUrl] = useState('');
   const [destination, setDestination] = useState('');
   const [category, setCategory] = useState(
     initialService?.category || categories[0]
@@ -220,6 +289,11 @@ export default function PemesananAkunPage({
         : ''
       : serviceTime;
 
+  const destConfig = useMemo(
+    () => getDestinationConfig(category, activePackage?.serviceId),
+    [category, activePackage?.serviceId]
+  );
+
   const errors = useMemo(() => {
     const errs = {};
     if (!fullName.trim() || fullName.trim().length < 2) {
@@ -229,11 +303,15 @@ export default function PemesananAkunPage({
     if (!digits || digits.length < 10 || digits.length > 15) {
       errs.whatsapp = 'Nomor WhatsApp harus 10–15 digit (misal 08xxxxxxxxxx).';
     }
-    if (!address.trim() || address.trim().length < 6) {
-      errs.address = 'Lengkapi alamat lengkap / titik jemput Anda.';
+    if (!address.trim() || address.trim().length < 4) {
+      errs.address =
+        'Gunakan tombol "Gunakan Lokasi Saya" atau pilih titik lokasi di peta.';
     }
-    if (!destination.trim() || destination.trim().length < 4) {
-      errs.destination = 'Masukkan tujuan pengantaran layanan (kemana).';
+    if (
+      destConfig.required &&
+      (!destination.trim() || destination.trim().length < 3)
+    ) {
+      errs.destination = 'Masukkan tujuan atau keterangan pengantaran singkat.';
     }
     if (!category) errs.category = 'Pilih kategori layanan.';
     if (!activePackage) errs.packageId = 'Pilih paket layanan.';
@@ -248,6 +326,7 @@ export default function PemesananAkunPage({
     whatsapp,
     address,
     destination,
+    destConfig.required,
     category,
     activePackage,
     serviceDate,
@@ -256,15 +335,13 @@ export default function PemesananAkunPage({
   ]);
 
   const step1Valid =
-    !errors.fullName &&
-    !errors.whatsapp &&
-    !errors.address &&
-    !errors.destination;
+    !errors.fullName && !errors.whatsapp && !errors.address;
   const step2Valid =
     !errors.category &&
     !errors.packageId &&
     !errors.serviceDate &&
-    !errors.serviceTime;
+    !errors.serviceTime &&
+    !errors.destination;
   const allValid = step1Valid && step2Valid && !errors.description;
 
   const showError = (field, stepNum) =>
@@ -312,8 +389,9 @@ export default function PemesananAkunPage({
       `Nama: ${ord.customerName}`,
       `WhatsApp: ${ord.customerWa}`,
       `Paket: ${ord.packageLabel}`,
-      `Lokasi Jemput: ${ord.village} — ${ord.address}`,
-      `Tujuan Pengantaran: ${ord.destination || '-'}`,
+      `Lokasi Jemput: ${ord.address}`,
+      ...(ord.pickupMapUrl ? [`Titik GPS: ${ord.pickupMapUrl}`] : []),
+      ...(ord.destination ? [`Tujuan Pengantaran: ${ord.destination}`] : []),
       `Tanggal: ${ord.scheduleDate}`,
       `Waktu: ${ord.scheduleTime}`,
       `Keperluan: ${ord.description}`,
@@ -382,7 +460,10 @@ export default function PemesananAkunPage({
         packageLabel: activePackage.variantName,
         village,
         address: address.trim(),
-        destination: destination.trim(),
+        pickupLat,
+        pickupLng,
+        pickupMapUrl,
+        destination: destConfig.required ? destination.trim() : '',
         scheduleDate: serviceDate,
         scheduleTime: effectiveTime,
         description: description.trim(),
@@ -684,65 +765,19 @@ export default function PemesananAkunPage({
               )}
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="bk-village">
-                Desa & Kecamatan *
-              </label>
-              <select
-                id="bk-village"
-                className="form-control"
-                value={village}
-                onChange={(e) => setVillage(e.target.value)}
-              >
-                {VILLAGES.map((v) => (
-                  <option key={v} value={v}>
-                    {v} — Kec. Cikancung
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="floating-field" style={{ marginBottom: 14 }}>
-              <MapPin size={15} className="floating-icon" color="#F59E0B" />
-              <input
-                id="bk-address"
-                type="text"
-                className={`form-control floating-input ${
-                  showError('address', 1) ? 'is-invalid' : ''
-                }`}
-                placeholder="Desa, Kecamatan, dan alamat lengkap titik jemput."
-                value={address}
-                onBlur={() => setTouched((t) => ({ ...t, address: true }))}
-                onChange={(e) => setAddress(e.target.value)}
-              />
-              <label htmlFor="bk-address" className="floating-label">
-                Alamat Lengkap / Titik Jemput *
-              </label>
-              {showError('address', 1) && (
-                <div className="field-error">{errors.address}</div>
-              )}
-            </div>
-
-            <div className="floating-field" style={{ marginBottom: 14 }}>
-              <Navigation size={15} className="floating-icon" color="#0B63F6" />
-              <input
-                id="bk-destination"
-                type="text"
-                className={`form-control floating-input ${
-                  showError('destination', 1) ? 'is-invalid' : ''
-                }`}
-                placeholder="Contoh: Pasar Cikancung / Stasiun Cicalengka / Alamat tujuan..."
-                value={destination}
-                onBlur={() => setTouched((t) => ({ ...t, destination: true }))}
-                onChange={(e) => setDestination(e.target.value)}
-              />
-              <label htmlFor="bk-destination" className="floating-label">
-                Pengantaran / Tujuan Kemana *
-              </label>
-              {showError('destination', 1) && (
-                <div className="field-error">{errors.destination}</div>
-              )}
-            </div>
+            <RealtimeLocationPicker
+              lat={pickupLat}
+              lng={pickupLng}
+              address={address}
+              error={showError('address', 1) ? errors.address : ''}
+              onLocationChange={({ lat, lng, address: nextAddr, mapUrl }) => {
+                setPickupLat(lat);
+                setPickupLng(lng);
+                setAddress(nextAddr);
+                setPickupMapUrl(mapUrl || '');
+                setTouched((t) => ({ ...t, address: true }));
+              }}
+            />
 
             <button
               type="button"
@@ -866,6 +901,38 @@ export default function PemesananAkunPage({
                 <div className="field-error">{errors.serviceTime}</div>
               )}
             </div>
+
+            {/* Dynamic Destination Field (Hidden for Pulsa & Digital) */}
+            {destConfig.required && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="bk-destination-dyn">
+                  {destConfig.label}
+                </label>
+                <div className="floating-field" style={{ marginBottom: 4 }}>
+                  <Navigation size={15} className="floating-icon" color="#0B63F6" />
+                  <input
+                    id="bk-destination-dyn"
+                    type="text"
+                    className={`form-control floating-input ${
+                      showError('destination', 2) ? 'is-invalid' : ''
+                    }`}
+                    placeholder={destConfig.placeholder}
+                    value={destination}
+                    onBlur={() => setTouched((t) => ({ ...t, destination: true }))}
+                    onChange={(e) => setDestination(e.target.value)}
+                  />
+                  <label htmlFor="bk-destination-dyn" className="floating-label">
+                    {destConfig.label}
+                  </label>
+                </div>
+                <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                  {destConfig.hint}
+                </div>
+                {showError('destination', 2) && (
+                  <div className="field-error">{errors.destination}</div>
+                )}
+              </div>
+            )}
 
             {/* Dynamic Category-Specific Fields */}
             {category === 'Kebersihan' && (

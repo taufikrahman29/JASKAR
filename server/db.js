@@ -297,6 +297,9 @@ export function initSchema() {
   ensureColumn('orders', 'quoted_price', 'INTEGER DEFAULT 0');
   ensureColumn('orders', 'vehicle_number', "TEXT DEFAULT ''");
   ensureColumn('orders', 'trip_note', "TEXT DEFAULT ''");
+  ensureColumn('orders', 'pickup_lat', 'REAL DEFAULT NULL');
+  ensureColumn('orders', 'pickup_lng', 'REAL DEFAULT NULL');
+  ensureColumn('orders', 'pickup_map_url', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'assigned_member_id', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'assigned_member_name', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'feedback', "TEXT DEFAULT ''");

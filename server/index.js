@@ -239,6 +239,9 @@ function hydrateOrder(orderRow, includeInternal = false) {
     village: orderRow.village,
     address: orderRow.address,
     destination: orderRow.destination || '',
+    pickupLat: orderRow.pickup_lat ?? null,
+    pickupLng: orderRow.pickup_lng ?? null,
+    pickupMapUrl: orderRow.pickup_map_url || '',
     serviceDetails: (() => {
       try {
         return JSON.parse(orderRow.service_details_json || '{}');
@@ -1011,9 +1014,12 @@ app.post('/api/orders', (req, res) => {
     category,
     packageId,
     packageLabel,
-    village,
+    village = 'Kecamatan Cikancung',
     address,
     destination = '',
+    pickupLat = null,
+    pickupLng = null,
+    pickupMapUrl = '',
     scheduleDate,
     scheduleTime,
     description,
@@ -1030,7 +1036,6 @@ app.post('/api/orders', (req, res) => {
   if (
     !customerName?.trim() ||
     !customerWa?.trim() ||
-    !village?.trim() ||
     !address?.trim() ||
     !category?.trim() ||
     !packageLabel?.trim() ||
@@ -1073,10 +1078,11 @@ app.post('/api/orders', (req, res) => {
       .prepare(
         `INSERT INTO orders (
           ticket_code, customer_name, customer_wa, service_id, service_name,
-          category, package_id, package_label, village, address, destination, service_details_json,
+          category, package_id, package_label, village, address, destination,
+          pickup_lat, pickup_lng, pickup_map_url, service_details_json,
           schedule_date, schedule_time, description, notes, photo_url,
           status, admin_id, admin_name, admin_wa, payment_method, payment_status, quoted_price, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         ticketCode,
@@ -1087,9 +1093,12 @@ app.post('/api/orders', (req, res) => {
         category.trim(),
         packageId || 'pkg-custom',
         packageLabel.trim(),
-        village.trim(),
+        String(village || 'Kecamatan Cikancung').trim(),
         address.trim(),
         String(destination || '').trim(),
+        pickupLat !== null && pickupLat !== '' ? Number(pickupLat) : null,
+        pickupLng !== null && pickupLng !== '' ? Number(pickupLng) : null,
+        String(pickupMapUrl || '').trim(),
         JSON.stringify(serviceDetails && typeof serviceDetails === 'object' ? serviceDetails : {}),
         scheduleDate.trim(),
         scheduleTime.trim(),
