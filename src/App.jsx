@@ -46,6 +46,16 @@ function loadPrefs() {
   }
 }
 
+function getTimeGreeting(date = new Date()) {
+  const hour = date.getHours();
+  const minute = date.getMinutes();
+  const mins = hour * 60 + minute;
+  if (mins >= 240 && mins < 660) return 'Selamat Pagi,'; // 04:00 - 10:59
+  if (mins >= 660 && mins < 900) return 'Selamat Siang,'; // 11:00 - 14:59
+  if (mins >= 900 && mins < 1110) return 'Selamat Sore,'; // 15:00 - 18:29
+  return 'Selamat Malam,'; // 18:30 - 03:59
+}
+
 export default function App() {
   const savedPrefs = useMemo(() => loadPrefs(), []);
 
@@ -54,6 +64,14 @@ export default function App() {
       window.location.pathname === '/admin' ||
       window.location.hash === '#/admin'
   );
+  const [greeting, setGreeting] = useState(() => getTimeGreeting());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setGreeting(getTimeGreeting());
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, []);
   const secretTapRef = useRef({ count: 0, lastAt: 0 });
   const [activeTab, setActiveTab] = useState('beranda');
   const [activeSlide, setActiveSlide] = useState(0);
@@ -491,7 +509,7 @@ export default function App() {
                       {avatarInitial}
                     </div>
                     <div>
-                      <div className="greeting-hi">Selamat Sore,</div>
+                      <div className="greeting-hi">{greeting}</div>
                       <div className="greeting-name">
                         {isDefaultName ? (
                           <>
