@@ -294,6 +294,8 @@ export function initSchema() {
   ensureColumn('orders', 'payment_method', "TEXT DEFAULT 'CASH'");
   ensureColumn('orders', 'payment_status', "TEXT DEFAULT 'Belum Memilih Pembayaran'");
   ensureColumn('orders', 'quoted_price', 'INTEGER DEFAULT 0');
+  ensureColumn('orders', 'vehicle_number', "TEXT DEFAULT ''");
+  ensureColumn('orders', 'trip_note', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'assigned_member_id', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'assigned_member_name', "TEXT DEFAULT ''");
   ensureColumn('reviews', 'feedback', "TEXT DEFAULT ''");

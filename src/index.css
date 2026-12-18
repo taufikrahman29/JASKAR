@@ -6346,6 +6346,143 @@ select {
   transform: scale(0.98);
 }
 
+/* LACAK PESANAN — 5-Stage Real-Time Tracking Enhancements */
+.track-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.track-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  animation: hiwPulse 1.5s infinite;
+}
+
+.track-info-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 11px;
+}
+
+@media (min-width: 520px) {
+  .track-info-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.track-info-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11.5px;
+  min-width: 0;
+}
+
+.track-info-item svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.track-info-item span {
+  display: block;
+  font-size: 10.5px;
+  color: #64748b;
+}
+
+.track-info-item strong {
+  display: block;
+  color: #0f172a;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.track-v-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.track-stage-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.track-stage-badge.done {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.track-stage-badge.active {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.track-stage-badge.next {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.track-v-sub {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.track-driver-pill {
+  margin-top: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.track-trip-note {
+  margin-top: 5px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.track-thanks-banner {
+  margin-top: 12px;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #15803d;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
 /* Voice Notification Box & Animated Sound Equalizer */
 .voice-notif-box {
   margin-top: 10px;

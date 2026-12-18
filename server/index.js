@@ -247,6 +247,8 @@ function hydrateOrder(orderRow, includeInternal = false) {
     assignedMemberName: orderRow.assigned_member_name,
     assignedMemberUnit: orderRow.assigned_member_unit,
     assignedMemberPhone: orderRow.assigned_member_phone,
+    vehicleNumber: orderRow.vehicle_number || '',
+    tripNote: orderRow.trip_note || '',
     internalNotes: includeInternal ? orderRow.internal_notes : undefined,
     paymentMethod: orderRow.payment_method || 'CASH',
     paymentStatus: orderRow.payment_status || 'Belum Memilih Pembayaran',
@@ -1508,16 +1510,19 @@ app.post('/api/admin/orders/:id/assign', requireRole('admin'), (req, res) => {
 
 app.patch('/api/admin/orders/:id/status', requireRole('admin'), (req, res) => {
   const id = Number(req.params.id);
-  const { status, internalNotes } = req.body || {};
+  const { status, internalNotes, driverId, vehicleNumber, tripNote } = req.body || {};
   const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
   if (!row) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
 
   const allowed = [
     'Pesanan Masuk',
     'Menunggu Konfirmasi',
+    'Pesanan Diterima',
     'Mencari Anggota',
     'Anggota Ditugaskan',
+    'Driver Menuju Lokasi',
     'Sedang Diproses',
+    'Dalam Perjalanan',
     'Selesai',
     'Dibatalkan',
   ];
@@ -1528,13 +1533,49 @@ app.patch('/api/admin/orders/:id/status', requireRole('admin'), (req, res) => {
   const nextStatus = status || row.status;
   const nextInternalNotes =
     internalNotes !== undefined ? String(internalNotes) : row.internal_notes;
+  const nextVehicleNumber =
+    vehicleNumber !== undefined ? String(vehicleNumber).trim() : row.vehicle_number || '';
+  const nextTripNote =
+    tripNote !== undefined ? String(tripNote).trim() : row.trip_note || '';
   const now = new Date().toISOString();
 
+  let nextMemberId = row.assigned_member_id || '';
+  let nextMemberName = row.assigned_member_name || '';
+  let nextMemberUnit = row.assigned_member_unit || '';
+  let nextMemberPhone = row.assigned_member_phone || '';
+
+  if (driverId) {
+    const drv = db
+      .prepare(`SELECT * FROM users WHERE id = ? AND role = 'member'`)
+      .get(driverId);
+    if (drv) {
+      nextMemberId = drv.id;
+      nextMemberName = drv.display_name;
+      nextMemberUnit = drv.unit;
+      nextMemberPhone = drv.phone;
+      if (nextStatus !== 'Selesai' && nextStatus !== 'Dibatalkan') {
+        db.prepare(`UPDATE users SET status_avail = 'bertugas', available = 0 WHERE id = ?`).run(
+          drv.id
+        );
+      }
+    }
+  }
+
   db.prepare(
-    `UPDATE orders SET status = ?, internal_notes = ?, admin_id = ?, admin_name = ?, admin_wa = ?, updated_at = ? WHERE id = ?`
+    `UPDATE orders
+     SET status = ?, internal_notes = ?, vehicle_number = ?, trip_note = ?,
+         assigned_member_id = ?, assigned_member_name = ?, assigned_member_unit = ?, assigned_member_phone = ?,
+         admin_id = ?, admin_name = ?, admin_wa = ?, updated_at = ?
+     WHERE id = ?`
   ).run(
     nextStatus,
     nextInternalNotes,
+    nextVehicleNumber,
+    nextTripNote,
+    nextMemberId,
+    nextMemberName,
+    nextMemberUnit,
+    nextMemberPhone,
     req.user.id,
     req.user.display_name,
     req.user.wa_number,
@@ -1545,24 +1586,21 @@ app.patch('/api/admin/orders/:id/status', requireRole('admin'), (req, res) => {
   // When order finishes or is cancelled, free the assigned member back to 'siap'
   if (
     (nextStatus === 'Selesai' || nextStatus === 'Dibatalkan') &&
-    row.assigned_member_id
+    nextMemberId
   ) {
     db.prepare(`UPDATE users SET status_avail = 'siap', available = 1 WHERE id = ?`).run(
-      row.assigned_member_id
+      nextMemberId
     );
   }
 
-  if (status && status !== row.status) {
+  if ((status && status !== row.status) || (tripNote && tripNote !== row.trip_note)) {
+    const histNote = nextTripNote
+      ? `${nextTripNote} (Status: ${nextStatus})`
+      : `Status diperbarui menjadi ${nextStatus} oleh Admin.`;
     db.prepare(
       `INSERT INTO order_status_history (order_id, status, note, actor_name, created_at)
        VALUES (?, ?, ?, ?, ?)`
-    ).run(
-      id,
-      nextStatus,
-      `Status diperbarui menjadi ${nextStatus} oleh Admin.`,
-      req.user.display_name,
-      now
-    );
+    ).run(id, nextStatus, histNote, req.user.display_name, now);
 
     const notifMap = {
       'Mencari Anggota': [

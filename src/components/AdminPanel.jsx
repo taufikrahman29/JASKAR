@@ -68,6 +68,7 @@ const MEMBER_STATUS_META = {
 const NAV_ITEMS = [
   { id: 'overview', label: 'Dashboard', shortLabel: 'Ringkasan', icon: BarChart3 },
   { id: 'orders', label: 'Pesanan', shortLabel: 'Pesanan', icon: ClipboardList },
+  { id: 'tracking', label: 'Tracking Pesanan', shortLabel: 'Tracking', icon: Navigation },
   { id: 'custom', label: 'Jasa Lainnya', shortLabel: 'Lainnya', icon: Sparkles },
   { id: 'payments', label: 'Pembayaran & Keuangan', shortLabel: 'Bayar', icon: QrCode },
   { id: 'pulsa', label: 'JASKAR PULSA', shortLabel: 'Pulsa', icon: Smartphone },
@@ -195,6 +196,8 @@ export default function AdminPanel({
   });
   const [newFaqKeyword, setNewFaqKeyword] = useState('');
   const [newFaqAnswer, setNewFaqAnswer] = useState('');
+  const [trackingDrafts, setTrackingDrafts] = useState({});
+  const [trackingSearch, setTrackingSearch] = useState('');
   const botScrollRef = useRef(null);
   const onToastRef = useRef(onToast);
   onToastRef.current = onToast;
@@ -1093,6 +1096,7 @@ export default function AdminPanel({
               <h1 className="saas-topbar-title">
                 {nav === 'overview' && 'Ringkasan Layanan Real-Time'}
                 {nav === 'orders' && 'Manajemen Pesanan & Penugasan'}
+                {nav === 'tracking' && 'Tracking Status Pesanan & Perjalanan'}
                 {nav === 'custom' && 'Sistem Jasa Lainnya (Konfirmasi Admin)'}
                 {nav === 'payments' && 'Pembayaran QRIS/CASH & Laporan Keuangan'}
                 {nav === 'pulsa' && 'Manajemen Transaksi JASKAR PULSA'}
@@ -3884,6 +3888,199 @@ export default function AdminPanel({
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* ================= TRACKING PESANAN (5-STAGE LIVE) ================= */}
+        {nav === 'tracking' && (
+          <div className="saas-content page-enter">
+            <div className="booking-card saas-toolbar-card">
+              <label className="catalog-search-box" style={{ height: 42 }}>
+                <Search size={16} color="#64748B" />
+                <input
+                  type="text"
+                  value={trackingSearch}
+                  onChange={(e) => setTrackingSearch(e.target.value)}
+                  placeholder="Cari kode booking (JK-...), nama pelanggan, atau driver..."
+                />
+              </label>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {orders
+                .filter((o) => {
+                  const q = trackingSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    o.ticketCode.toLowerCase().includes(q) ||
+                    o.customerName.toLowerCase().includes(q) ||
+                    String(o.assignedMemberName || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((ord) => {
+                  const draft = trackingDrafts[ord.id] || {};
+                  const nextStatus = draft.status ?? ord.status;
+                  const nextDriverId =
+                    draft.driverId !== undefined
+                      ? draft.driverId
+                      : ord.assignedMemberId || '';
+                  const nextVehicle =
+                    draft.vehicleNumber !== undefined
+                      ? draft.vehicleNumber
+                      : ord.vehicleNumber || '';
+                  const nextTripNote =
+                    draft.tripNote !== undefined ? draft.tripNote : ord.tripNote || '';
+
+                  return (
+                    <div key={ord.id} className="booking-card admin-order-card">
+                      <div className="admin-card-head-row">
+                        <div>
+                          <span className="ticket-pill">{ord.ticketCode}</span>
+                          <h3 className="admin-card-title">
+                            {ord.serviceName || ord.packageLabel} — {ord.packageLabel}
+                          </h3>
+                          <div className="admin-card-customer">
+                            <strong>{ord.customerName}</strong> • {ord.village} — {ord.address}
+                            {ord.destination ? ` → Tujuan: ${ord.destination}` : ''}
+                          </div>
+                        </div>
+                        <span className={getStatusClass(ord.status)}>{ord.status}</span>
+                      </div>
+
+                      <div className="booking-two-col" style={{ marginTop: 8 }}>
+                        <div className="form-group">
+                          <label className="form-label">Tahapan Status Tracking</label>
+                          <select
+                            className="form-control"
+                            value={nextStatus}
+                            onChange={(e) =>
+                              setTrackingDrafts((d) => ({
+                                ...d,
+                                [ord.id]: { ...draft, status: e.target.value },
+                              }))
+                            }
+                          >
+                            {[
+                              'Menunggu Konfirmasi',
+                              'Pesanan Diterima',
+                              'Driver Menuju Lokasi',
+                              'Dalam Perjalanan',
+                              'Selesai',
+                              'Dibatalkan',
+                            ].map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Tentukan Driver / Petugas</label>
+                          <select
+                            className="form-control"
+                            value={nextDriverId}
+                            onChange={(e) =>
+                              setTrackingDrafts((d) => ({
+                                ...d,
+                                [ord.id]: { ...draft, driverId: e.target.value },
+                              }))
+                            }
+                          >
+                            <option value="">-- Belum ditentukan --</option>
+                            {members.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.status_avail === 'siap' ? '🟢' : '🟡'} {m.display_name} ({m.phone})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Nomor Kendaraan (Opsional)</label>
+                          <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Contoh: D 1234 ABC"
+                            value={nextVehicle}
+                            onChange={(e) =>
+                              setTrackingDrafts((d) => ({
+                                ...d,
+                                [ord.id]: { ...draft, vehicleNumber: e.target.value },
+                              }))
+                            }
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Catatan Perjalanan</label>
+                          <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Contoh: Driver menuju titik jemput / menuju RS..."
+                            value={nextTripNote}
+                            onChange={(e) =>
+                              setTrackingDrafts((d) => ({
+                                ...d,
+                                [ord.id]: { ...draft, tripNote: e.target.value },
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                        <button
+                          type="button"
+                          className="admin-touch-btn primary compact-btn"
+                          disabled={busyId === `trk-${ord.id}`}
+                          onClick={async () => {
+                            setBusyId(`trk-${ord.id}`);
+                            try {
+                              await api.updateOrderStatus(ord.id, {
+                                status: nextStatus,
+                                driverId: nextDriverId || undefined,
+                                vehicleNumber: nextVehicle,
+                                tripNote: nextTripNote,
+                              });
+                              onToast?.(
+                                `Tracking ${ord.ticketCode} diperbarui ke ${nextStatus}.`
+                              );
+                              await fetchDashboard();
+                              onDataChanged?.();
+                            } catch (err) {
+                              onToast?.(err.message);
+                            } finally {
+                              setBusyId('');
+                            }
+                          }}
+                        >
+                          {busyId === `trk-${ord.id}` ? (
+                            <Loader2 size={15} className="spin-icon" />
+                          ) : (
+                            <CheckCircle2 size={15} />
+                          )}
+                          <span>Simpan & Perbarui Tracking</span>
+                        </button>
+                      </div>
+
+                      {ord.history?.length > 0 && (
+                        <div className="drawer-history-list" style={{ marginTop: 10 }}>
+                          {ord.history.slice(-4).map((h) => (
+                            <div key={h.id} className="drawer-history-item">
+                              <div className="drawer-history-head">
+                                <strong>{h.status}</strong>
+                                <span>{formatDateTimeId(h.created_at)}</span>
+                              </div>
+                              {h.note && <div className="drawer-history-note">{h.note}</div>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
             </div>
           </div>
         )}
