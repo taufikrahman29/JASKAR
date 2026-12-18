@@ -27,7 +27,7 @@ export default function PaymentCheckoutSection({
   const [config, setConfig] = useState({
     merchantName: 'JASA KARTA CIKANCUNG',
     qrisImageUrl: '',
-    qrisEnabled: true,
+    qrisEnabled: false,
     cashEnabled: true,
   });
   const fileRef = useRef(null);
@@ -36,10 +36,18 @@ export default function PaymentCheckoutSection({
     api
       .getPaymentConfig()
       .then((cfg) => {
-        if (cfg) setConfig(cfg);
+        if (cfg) {
+          setConfig(cfg);
+          const qrisReady = Boolean(cfg.qrisEnabled && cfg.qrisImageUrl);
+          if (!qrisReady && paymentMethod === 'QRIS') {
+            onChangeMethod?.('CASH');
+          }
+        }
       })
       .catch(() => {});
   }, []);
+
+  const canShowQris = Boolean(config.qrisEnabled && config.qrisImageUrl);
 
   const totalAmount = Math.max(
     0,
@@ -62,7 +70,7 @@ export default function PaymentCheckoutSection({
     <div className="payment-checkout-box">
       <div className="booking-card-head" style={{ marginBottom: 10 }}>
         <ShieldCheck size={16} color="#0C2F75" />
-        <span>Metode Pembayaran (QRIS / CASH) *</span>
+        <span>{canShowQris ? 'Metode Pembayaran (QRIS / CASH) *' : 'Metode Pembayaran *'}</span>
       </div>
 
       {totalAmount > 0 && (
@@ -101,7 +109,7 @@ export default function PaymentCheckoutSection({
       )}
 
       <div className="payment-method-grid">
-        {config.qrisEnabled && (
+        {canShowQris && (
           <button
             type="button"
             className={`pay-method-card ${paymentMethod === 'QRIS' ? 'active' : ''}`}
@@ -134,7 +142,7 @@ export default function PaymentCheckoutSection({
         )}
       </div>
 
-      {paymentMethod === 'QRIS' && (
+      {canShowQris && paymentMethod === 'QRIS' && (
         <div className="qris-panel page-enter">
           <div className="qris-merchant-bar">
             <QrCode size={15} color="#0C2F75" />

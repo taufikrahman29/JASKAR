@@ -555,7 +555,7 @@ export function seedUsersAndThreads() {
   insertBotCfg.run('active_duty_admin_id', 'adm-ridwan', now);
   insertBotCfg.run('payment_merchant_name', 'JASA KARTA CIKANCUNG', now);
   insertBotCfg.run('payment_qris_image_url', '', now);
-  insertBotCfg.run('payment_qris_enabled', '1', now);
+  insertBotCfg.run('payment_qris_enabled', '0', now);
   insertBotCfg.run('payment_cash_enabled', '1', now);
   insertBotCfg.run('bot_name', 'Bot Asisten JASA KARTA', now);
   insertBotCfg.run(
