@@ -7,7 +7,6 @@ import {
   Star,
 } from 'lucide-react';
 import KarangTarunaLogo from './KarangTarunaLogo';
-import HowItWorksSection from './HowItWorksSection';
 
 function AnimatedCounter({ target }) {
   const [val, setVal] = useState(0);
@@ -104,9 +103,6 @@ export default function HomepageExtras({
           </div>
         </div>
       </section>
-
-      {/* Cara Kerja Pemesanan (Animated SaaS Timeline) */}
-      <HowItWorksSection onStartBooking={onStartBooking} />
 
       {/* Testimoni Pelanggan */}
       <section className="section-block reveal-block" aria-label="Testimoni Pelanggan">
