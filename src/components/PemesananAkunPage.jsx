@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { compressImageFile } from '../utils/imageCompress';
 import PaymentCheckoutSection from './PaymentCheckoutSection';
 import {
   primeVoiceEngine,
@@ -275,14 +276,13 @@ export default function PemesananAkunPage({
     setSelectedPackageId(firstSrv?.variants?.[0]?.id || '');
   };
 
-  const processFile = (file) => {
+  const processFile = async (file) => {
     if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPhotoPreview(String(reader.result || ''));
+    const compressed = await compressImageFile(file);
+    if (compressed) {
+      setPhotoPreview(compressed);
       setPhotoName(file.name);
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   const handlePhotoUpload = (e) => {

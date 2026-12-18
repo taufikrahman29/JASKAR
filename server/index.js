@@ -163,29 +163,41 @@ function nowTimeLabel() {
 }
 
 function addNotification(title, body, targetTab = 'pesanan', ticketCode = '') {
-  db.prepare(
-    `INSERT INTO notifications (title, body, target_tab, ticket_code, is_read, created_at)
-     VALUES (?, ?, ?, ?, 0, ?)`
-  ).run(title, body, targetTab, ticketCode, new Date().toISOString());
+  try {
+    db.prepare(
+      `INSERT INTO notifications (title, body, target_tab, ticket_code, is_read, created_at)
+       VALUES (?, ?, ?, ?, 0, ?)`
+    ).run(title, body, targetTab, ticketCode, new Date().toISOString());
+  } catch {
+    // non-critical notification write
+  }
 }
 
 function addAdminChatNote(text) {
-  const now = new Date().toISOString();
-  const timeLabel = nowTimeLabel();
-  db.prepare(
-    `INSERT INTO chat_messages (thread_id, sender_type, text, time_label, created_at)
-     VALUES ('thr-admin', 'them', ?, ?, ?)`
-  ).run(text, timeLabel, now);
-  db.prepare(
-    `UPDATE chat_threads SET unread = 1, updated_at = ? WHERE id = 'thr-admin'`
-  ).run(now);
+  try {
+    const now = new Date().toISOString();
+    const timeLabel = nowTimeLabel();
+    db.prepare(
+      `INSERT INTO chat_messages (thread_id, sender_type, text, time_label, created_at)
+       VALUES ('thr-admin', 'them', ?, ?, ?)`
+    ).run(text, timeLabel, now);
+    db.prepare(
+      `UPDATE chat_threads SET unread = 1, updated_at = ? WHERE id = 'thr-admin'`
+    ).run(now);
+  } catch {
+    // non-critical chat note write
+  }
 }
 
 function logActivity(actorId, actorName, action, targetTicket = '', detail = '') {
-  db.prepare(
-    `INSERT INTO admin_activity_logs (actor_id, actor_name, action, target_ticket, detail, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(actorId, actorName, action, targetTicket, detail, new Date().toISOString());
+  try {
+    db.prepare(
+      `INSERT INTO admin_activity_logs (actor_id, actor_name, action, target_ticket, detail, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(actorId, actorName, action, targetTicket, detail, new Date().toISOString());
+  } catch {
+    // non-critical audit log write
+  }
 }
 
 function hydrateOrder(orderRow, includeInternal = false) {
@@ -1095,8 +1107,9 @@ app.post('/api/orders', (req, res) => {
         now
       );
 
-    const payCount = db.prepare('SELECT COUNT(*) AS cnt FROM payments').get().cnt + 1;
-    const payTxCode = `PAY-${ticketCode.replace('JK-', '')}-${String(payCount).padStart(2, '0')}`;
+    const payNext = db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM payments').get().nextId;
+    const paySuffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+    const payTxCode = `PAY-${ticketCode.replace('JK-', '')}-${String(payNext).padStart(2, '0')}-${paySuffix}`;
     db.prepare(
       `INSERT INTO payments (
         tx_code, ref_type, ref_code, service_name, customer_name, customer_wa,
@@ -1948,8 +1961,8 @@ app.post('/api/ppob/transactions', (req, res) => {
   const d = new Date();
   const yy = String(d.getFullYear()).slice(-2);
   const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const count = db.prepare('SELECT COUNT(*) AS cnt FROM ppob_transactions').get().cnt + 1;
-  const txCode = `JKP-${yy}${mm}-${String(count).padStart(4, '0')}`;
+  const nextPpob = db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM ppob_transactions').get().nextId;
+  const txCode = `JKP-${yy}${mm}-${String(nextPpob).padStart(4, '0')}`;
 
   const margin = Math.max(0, Number(product.price) - Number(product.baseCost));
   const initialStatus =
@@ -2108,8 +2121,8 @@ app.post('/api/custom-requests', (req, res) => {
   const d = new Date();
   const yy = String(d.getFullYear()).slice(-2);
   const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const seq = db.prepare('SELECT COUNT(*) AS cnt FROM custom_requests').get().cnt + 1;
-  const requestCode = `JKL-${yy}${mm}-${String(seq).padStart(4, '0')}`;
+  const nextReq = db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM custom_requests').get().nextId;
+  const requestCode = `JKL-${yy}${mm}-${String(nextReq).padStart(4, '0')}`;
 
   const initialHistory = [
     {
@@ -2407,8 +2420,9 @@ app.post('/api/payments', (req, res) => {
     );
     saved = db.prepare('SELECT * FROM payments WHERE id = ?').get(existing.id);
   } else {
-    const cnt = db.prepare('SELECT COUNT(*) AS cnt FROM payments').get().cnt + 1;
-    const txCode = `PAY-${Date.now().toString().slice(-5)}-${String(cnt).padStart(3, '0')}`;
+    const nextPay = db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM payments').get().nextId;
+    const payRand = crypto.randomBytes(2).toString('hex').toUpperCase();
+    const txCode = `PAY-${Date.now().toString().slice(-5)}-${String(nextPay).padStart(3, '0')}-${payRand}`;
     const result = db
       .prepare(
         `INSERT INTO payments (

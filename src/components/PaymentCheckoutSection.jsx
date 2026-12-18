@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { compressImageFile } from '../utils/imageCompress';
 
 export default function PaymentCheckoutSection({
   paymentMethod,
@@ -48,14 +49,13 @@ export default function PaymentCheckoutSection({
       Number(discount || 0)
   );
 
-  const handleFile = (e) => {
+  const handleFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      onProofChange?.(String(reader.result || ''), file.name);
-    };
-    reader.readAsDataURL(file);
+    const compressed = await compressImageFile(file);
+    if (compressed) {
+      onProofChange?.(compressed, file.name);
+    }
   };
 
   return (
@@ -221,3 +221,4 @@ export default function PaymentCheckoutSection({
     </div>
   );
 }
+
