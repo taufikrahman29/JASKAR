@@ -140,7 +140,7 @@ class OrderController extends Controller
                 'description' => $description,
                 'notes' => trim((string) $request->input('notes', '')),
                 'photo_url' => trim((string) $request->input('photoUrl', '')),
-                'status' => 'Menunggu Konfirmasi',
+                'status' => 'Permintaan Masuk',
                 'admin_id' => $adminRow?->legacy_id ?? 'adm-ridwan',
                 'admin_name' => $adminRow?->display_name ?? 'Ridwan Nur Rohman',
                 'admin_wa' => $adminRow?->wa_number ?? '6285320048332',
@@ -179,17 +179,9 @@ class OrderController extends Controller
 
             OrderStatusHistory::create([
                 'order_id' => $order->id,
-                'status' => 'Pesanan Masuk',
-                'note' => 'Customer mengirim permintaan layanan.',
+                'status' => 'Permintaan Masuk',
+                'note' => 'Permintaan layanan berhasil dikirim, menunggu konfirmasi Admin (' . ($adminRow?->display_name ?? 'JASA KARTA') . ') melalui WhatsApp.',
                 'actor_name' => $customerName,
-                'created_at' => now(),
-            ]);
-
-            OrderStatusHistory::create([
-                'order_id' => $order->id,
-                'status' => 'Menunggu Konfirmasi',
-                'note' => 'Menunggu konfirmasi Admin (' . ($adminRow?->display_name ?? 'JASA KARTA') . ').',
-                'actor_name' => 'Sistem JASA KARTA',
                 'created_at' => now(),
             ]);
 
@@ -218,7 +210,7 @@ class OrderController extends Controller
         if (!$order) {
             return response()->json(['error' => 'Pesanan tidak ditemukan.'], 404);
         }
-        if (!in_array($order->status, ['Pesanan Masuk', 'Menunggu Konfirmasi', 'Mencari Anggota'], true)) {
+        if (!in_array($order->status, ['Permintaan Masuk', 'Pesanan Masuk', 'Menunggu Konfirmasi', 'Mencari Anggota'], true)) {
             return response()->json(['error' => 'Pesanan yang sudah ditugaskan/diproses tidak dapat dibatalkan.'], 400);
         }
 

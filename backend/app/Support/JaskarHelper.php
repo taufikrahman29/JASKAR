@@ -501,7 +501,7 @@ class JaskarHelper
         $allMembers = User::where('role', 'member')->orderBy('display_name')->get();
         $sat = self::buildSatisfactionAnalytics();
 
-        $pending = $allOrders->filter(fn ($o) => in_array($o->status, ['Menunggu Konfirmasi', 'Pesanan Masuk'], true));
+        $pending = $allOrders->filter(fn ($o) => in_array($o->status, ['Permintaan Masuk', 'Menunggu Konfirmasi', 'Pesanan Masuk'], true));
         $active = $allOrders->filter(fn ($o) => in_array($o->status, ['Mencari Anggota', 'Anggota Ditugaskan', 'Sedang Diproses'], true));
         $completed = $allOrders->filter(fn ($o) => $o->status === 'Selesai');
         $readyMembers = $allMembers->filter(fn ($m) => $m->status_avail === 'siap');

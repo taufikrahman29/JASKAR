@@ -16,6 +16,7 @@ import { api } from '../api/client';
 import { ORDER_STATUS_FLOW } from '../data/mockData';
 
 const STATUS_STYLE = {
+  'Permintaan Masuk': { bg: '#EFF6FF', color: '#1D4ED8' },
   'Pesanan Masuk': { bg: '#EFF6FF', color: '#1D4ED8' },
   'Menunggu Konfirmasi': { bg: '#EFF6FF', color: '#1D4ED8' },
   'Mencari Anggota': { bg: '#F3E8FF', color: '#7E22CE' },
@@ -492,7 +493,8 @@ export default function OrderDetailModal({
             <span>Chat di Inbox Aplikasi</span>
           </button>
 
-          {(order.status === 'Pesanan Masuk' ||
+          {(order.status === 'Permintaan Masuk' ||
+            order.status === 'Pesanan Masuk' ||
             order.status === 'Menunggu Konfirmasi' ||
             order.status === 'Mencari Anggota') && (
             <button

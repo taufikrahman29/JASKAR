@@ -1,8 +1,8 @@
 const SUNDANESE_SPEECH_TEXT =
-  'Alhamdulillah! Pesanan Anda telah berhasil. Terima kasih telah menggunakan jasa JASA KARTA. Mohon tunggu sebentar, admin kami akan segera menghubungi Anda. JASA KARTA siap melayani!';
+  'Terima kasih! Permintaan layanan Anda berhasil dikirim. Silakan menunggu konfirmasi admin JASKAR melalui WhatsApp.';
 
 export const SUNDANESE_DISPLAY_TEXT =
-  'Alhamdulillah, pesanan Anda telah berhasil! Terima kasih telah menggunakan jasa JASA KARTA. Mohon tunggu sebentar, admin kami akan segera menghubungi Anda. JASA KARTA siap melayani!';
+  'Terima kasih! Permintaan layanan Anda berhasil dikirim. Silakan menunggu konfirmasi admin JASKAR melalui WhatsApp.';
 
 const FEMALE_HINT_RE =
   /(gadis|damayanti|siti|indah|lina|putri|ayu|female|woman|perempuan|google bahasa indonesia)/i;

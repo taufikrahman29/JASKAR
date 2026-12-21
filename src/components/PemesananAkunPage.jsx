@@ -20,6 +20,7 @@ import {
   Ticket,
   Trash2,
   User,
+  Volume2,
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
@@ -27,6 +28,7 @@ import { compressImageFile } from '../utils/imageCompress';
 import PaymentCheckoutSection from './PaymentCheckoutSection';
 import RealtimeLocationPicker from './RealtimeLocationPicker';
 import {
+  isSpeechSupported,
   primeVoiceEngine,
   speakOrderSuccessVoice,
   stopVoiceNotification,
@@ -382,22 +384,28 @@ export default function PemesananAkunPage({
 
   const buildDutyAdminWaUrl = (ord) => {
     const waTarget = ord?.adminWa || activeDutyAdmin?.waNumber || '6285320048332';
+    const locationLine = ord.village && ord.address
+      ? `${ord.village} — ${ord.address}`
+      : ord.address || ord.village || '-';
+    const serviceTitle = ord.serviceName
+      ? `${ord.serviceName}${ord.packageLabel && ord.packageLabel !== ord.serviceName ? ` (${ord.packageLabel})` : ''}`
+      : ord.packageLabel;
     const text = [
-      'PEMESANAN BARU — JASA KARTA',
+      'PERMINTAAN LAYANAN BARU — JASA KARTA',
       `Nomor Tiket: ${ord.ticketCode}`,
       '',
-      `Nama: ${ord.customerName}`,
-      `WhatsApp: ${ord.customerWa}`,
-      `Paket: ${ord.packageLabel}`,
-      `Lokasi Jemput: ${ord.address}`,
+      `Nama Pelanggan: ${ord.customerName}`,
+      `Nomor WhatsApp: ${ord.customerWa}`,
+      `Nama Layanan: ${serviceTitle}`,
+      `Detail Kebutuhan: ${ord.description}`,
+      `Lokasi: ${locationLine}`,
       ...(ord.pickupMapUrl ? [`Titik GPS: ${ord.pickupMapUrl}`] : []),
-      ...(ord.destination ? [`Tujuan Pengantaran: ${ord.destination}`] : []),
-      `Tanggal: ${ord.scheduleDate}`,
-      `Waktu: ${ord.scheduleTime}`,
-      `Keperluan: ${ord.description}`,
-      `Status: MENUNGGU KONFIRMASI ADMIN`,
+      ...(ord.destination ? [`Tujuan: ${ord.destination}`] : []),
+      `Jadwal: ${ord.scheduleDate} • ${ord.scheduleTime}`,
+      `Catatan Tambahan: ${ord.notes ? ord.notes : '-'}`,
+      `Status: ${ord.status || 'Permintaan Masuk'} (Menunggu Konfirmasi Admin)`,
       '',
-      'Mohon periksa pesanan dan arahkan anggota yang bersedia untuk menangani layanan ini.',
+      'Mohon konfirmasi permintaan layanan ini kepada pelanggan.',
     ].join('\n');
     return `https://wa.me/${waTarget}?text=${encodeURIComponent(text)}`;
   };
@@ -480,11 +488,21 @@ export default function PemesananAkunPage({
       onBookingCreated(created);
       setConfirmedOrder(created);
 
-      // Play Sundanese Voice Notification strictly once per saved transaction
+      // Play Voice Notification strictly once per saved transaction (non-blocking)
       if (created?.ticketCode && spokenTicketRef.current !== created.ticketCode) {
         spokenTicketRef.current = created.ticketCode;
         triggerSuccessVoice();
       }
+
+      // Auto-redirect to WhatsApp admin with prefilled order details without blocking TTS
+      const waUrl = buildDutyAdminWaUrl(created);
+      window.setTimeout(() => {
+        try {
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+        } catch {
+          // Popup blocked fallback: user can tap the WhatsApp button in the modal
+        }
+      }, 650);
     } catch (err) {
       setSubmitError(err.message || 'Gagal mengirim pemesanan. Coba lagi.');
     } finally {
@@ -585,9 +603,24 @@ export default function PemesananAkunPage({
 
           <h2 className="booking-success-title">PESANAN BERHASIL!</h2>
           <p className="booking-success-desc">
-            Pesanan <strong>{confirmedOrder.customerName}</strong> tersimpan dan
-            sedang <strong>menunggu konfirmasi admin</strong>.
+            Terima kasih! Permintaan layanan <strong>{confirmedOrder.customerName}</strong> berhasil dikirim. Silakan menunggu konfirmasi admin JASKAR melalui WhatsApp.
           </p>
+          <div style={{ marginTop: 6, marginBottom: 4 }}>
+            {isSpeechSupported() ? (
+              <button
+                type="button"
+                className="copy-ticket-btn"
+                onClick={triggerSuccessVoice}
+              >
+                <Volume2 size={12} />
+                <span>Putar Ulang Suara</span>
+              </button>
+            ) : (
+              <span style={{ fontSize: 11.5, color: '#64748B' }}>
+                Notifikasi suara tidak tersedia di browser ini.
+              </span>
+            )}
+          </div>
 
           <div
             className="booking-summary-box"

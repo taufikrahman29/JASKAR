@@ -997,7 +997,7 @@ export default function AdminPanel({
   );
 
   const renderQuickOrderAction = (ord, compact = false) => {
-    if (ord.status === 'Menunggu Konfirmasi' || ord.status === 'Pesanan Masuk') {
+    if (ord.status === 'Permintaan Masuk' || ord.status === 'Menunggu Konfirmasi' || ord.status === 'Pesanan Masuk') {
       return (
         <button
           type="button"
@@ -1883,7 +1883,8 @@ export default function AdminPanel({
 
                           {/* Kontrol Status & Penugasan Anggota */}
                           <div className="admin-assigned-box">
-                            {(ord.status === 'Menunggu Konfirmasi' ||
+                            {(ord.status === 'Permintaan Masuk' ||
+                              ord.status === 'Menunggu Konfirmasi' ||
                               ord.status === 'Pesanan Masuk') && (
                               <button
                                 type="button"
@@ -4339,7 +4340,8 @@ export default function AdminPanel({
                   {activeOrder.status !== 'Selesai' &&
                     activeOrder.status !== 'Dibatalkan' && (
                       <>
-                        {(activeOrder.status === 'Menunggu Konfirmasi' ||
+                        {(activeOrder.status === 'Permintaan Masuk' ||
+                          activeOrder.status === 'Menunggu Konfirmasi' ||
                           activeOrder.status === 'Pesanan Masuk') && (
                           <button
                             type="button"

@@ -58,6 +58,7 @@ const FIVE_TRACK_STAGES = [
 function getFiveStageIndex(order) {
   if (!order) return -1;
   switch (order.status) {
+    case 'Permintaan Masuk':
     case 'Pesanan Masuk':
     case 'Menunggu Konfirmasi':
       return 0;
