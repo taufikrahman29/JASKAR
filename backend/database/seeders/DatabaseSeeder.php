@@ -236,7 +236,7 @@ class DatabaseSeeder extends Seeder
         // Seed Default Chat Threads
         if (ChatThread::count() === 0) {
             $t1 = ChatThread::create([
-                'legacy_id' => 'thr-admin',
+                'id' => 'thr-admin',
                 'sender' => 'Admin Karang Taruna Cikancung',
                 'role' => 'Posko Layanan Resmi',
                 'unread' => 1,
@@ -249,7 +249,7 @@ class DatabaseSeeder extends Seeder
             ]);
 
             $t2 = ChatThread::create([
-                'legacy_id' => 'thr-promo',
+                'id' => 'thr-promo',
                 'sender' => 'Info Warga JASA KARTA',
                 'role' => 'Informasi Layanan',
                 'unread' => 0,
