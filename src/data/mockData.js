@@ -356,15 +356,15 @@ export const ADMIN_CONTACTS = [
   {
     id: 'adm-ridwan',
     name: 'Ridwan Nur Rohman',
-    phoneDisplay: '085320048332',
-    waNumber: '6285320048332',
+    phoneDisplay: '085199324870',
+    waNumber: '6285199324870',
     role: 'Admin JASA KARTA',
   },
   {
     id: 'adm-felipe',
     name: 'Felipe Armando Siboro',
-    phoneDisplay: '0895632180100',
-    waNumber: '62895632180100',
+    phoneDisplay: '085199324870',
+    waNumber: '6285199324870',
     role: 'Admin JASA KARTA',
   },
 ];

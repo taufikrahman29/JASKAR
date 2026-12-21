@@ -294,6 +294,10 @@ class JaskarHelper
     public static function getDutyAdminsWithStatus(): array
     {
         $activeDutyId = self::getActiveDutyAdminId();
+        $officialCfg = self::getOfficialWhatsappConfig();
+        $officialWa = $officialCfg['officialAdminWa'] ?: '6285199324870';
+        $officialDisplay = str_starts_with($officialWa, '62') ? '0' . substr($officialWa, 2) : $officialWa;
+
         $admins = User::where('role', 'admin')
             ->where('legacy_id', '!=', 'adm-ketua')
             ->orderByDesc('id')
@@ -305,13 +309,13 @@ class JaskarHelper
             ->unique()
             ->flip();
 
-        return $admins->map(function ($r) use ($activeDutyId, $activeTokenUserIds) {
+        return $admins->map(function ($r) use ($activeDutyId, $activeTokenUserIds, $officialWa, $officialDisplay) {
             $lid = $r->legacy_id ?: (string) $r->id;
             return [
                 'id' => $lid,
                 'name' => $r->display_name,
-                'phoneDisplay' => $r->phone,
-                'waNumber' => $r->wa_number,
+                'phoneDisplay' => $officialDisplay,
+                'waNumber' => $officialWa,
                 'role' => 'Admin JASA KARTA',
                 'specialty' => $r->specialty,
                 'isConnected' => $activeTokenUserIds->has($r->id) || $activeTokenUserIds->count() > 0,
