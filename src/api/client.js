@@ -238,6 +238,12 @@ export const api = {
 
   // Payments (QRIS & CASH)
   getPaymentConfig: () => request('/api/payment-config'),
+  getPublicConfig: () => request('/api/public-config'),
+  updateWhatsappConfig: (payload) =>
+    request('/api/admin/whatsapp-config', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   updatePaymentConfig: (payload) =>
     request('/api/admin/payment-config', {
       method: 'PATCH',

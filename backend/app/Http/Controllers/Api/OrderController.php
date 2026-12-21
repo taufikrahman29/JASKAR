@@ -84,6 +84,37 @@ class OrderController extends Controller
             return response()->json(['error' => 'Nomor WhatsApp harus 10–15 digit.'], 400);
         }
 
+        $rawLat = $request->input('latitude', $request->input('pickupLat'));
+        $rawLng = $request->input('longitude', $request->input('pickupLng'));
+        if ($rawLat === null || $rawLat === '' || $rawLng === null || $rawLng === '' || !is_numeric($rawLat) || !is_numeric($rawLng)) {
+            return response()->json(['error' => 'Titik lokasi GPS (latitude & longitude) wajib diisi dengan koordinat yang valid.'], 422);
+        }
+        $latVal = round((float) $rawLat, 7);
+        $lngVal = round((float) $rawLng, 7);
+        if ($latVal < -90 || $latVal > 90 || $lngVal < -180 || $lngVal > 180 || ($latVal == 0.0 && $lngVal == 0.0)) {
+            return response()->json(['error' => 'Koordinat lokasi tidak valid (latitude harus -90..90 dan longitude -180..180).'], 422);
+        }
+
+        $rawAccuracy = $request->input('accuracy');
+        $accuracyVal = null;
+        if ($rawAccuracy !== null && $rawAccuracy !== '') {
+            if (!is_numeric($rawAccuracy) || (float) $rawAccuracy < 0 || (float) $rawAccuracy > 50000) {
+                return response()->json(['error' => 'Nilai akurasi GPS tidak valid.'], 422);
+            }
+            $accuracyVal = round((float) $rawAccuracy, 2);
+        }
+
+        $formattedAddress = trim((string) ($request->input('formattedAddress', $request->input('formatted_address', $address))));
+        $locationUpdatedAt = now();
+        if ($request->filled('locationUpdatedAt') || $request->filled('location_updated_at')) {
+            try {
+                $locationUpdatedAt = \Illuminate\Support\Carbon::parse($request->input('locationUpdatedAt') ?: $request->input('location_updated_at'));
+            } catch (\Throwable) {
+                $locationUpdatedAt = now();
+            }
+        }
+
+        $officialWaCfg = JaskarHelper::getOfficialWhatsappConfig();
         $targetAdminId = $request->input('preferredAdminId') ?: JaskarHelper::getActiveDutyAdminId();
         $adminRow = User::where('legacy_id', $targetAdminId)->where('role', 'admin')->first()
             ?: User::where('legacy_id', 'adm-ridwan')->first();
@@ -110,12 +141,12 @@ class OrderController extends Controller
         $order = DB::transaction(function () use (
             $authUser, $serviceRow, $customerName, $customerWa, $serviceId, $request,
             $category, $packageLabel, $village, $address, $destination, $serviceDetails,
-            $scheduleDate, $scheduleTime, $description, $adminRow, $chosenMethod,
-            $initialPayStatus, $totalAmount, $paymentProofUrl, $paidNominal
+            $scheduleDate, $scheduleTime, $description, $adminRow, $officialWaCfg, $chosenMethod,
+            $initialPayStatus, $totalAmount, $paymentProofUrl, $paidNominal,
+            $latVal, $lngVal, $accuracyVal, $formattedAddress, $locationUpdatedAt
         ) {
             $ticketCode = JaskarHelper::generateUniqueTicketCode();
-            $lat = $request->input('pickupLat');
-            $lng = $request->input('pickupLng');
+            $mapsUrl = "https://www.google.com/maps?q={$latVal},{$lngVal}";
 
             $order = Order::create([
                 'ticket_code' => $ticketCode,
@@ -131,9 +162,14 @@ class OrderController extends Controller
                 'village' => $village,
                 'address' => $address,
                 'destination' => $destination,
-                'pickup_lat' => ($lat !== null && $lat !== '') ? (float) $lat : null,
-                'pickup_lng' => ($lng !== null && $lng !== '') ? (float) $lng : null,
-                'pickup_map_url' => trim((string) $request->input('pickupMapUrl', '')),
+                'pickup_lat' => $latVal,
+                'pickup_lng' => $lngVal,
+                'pickup_map_url' => $mapsUrl,
+                'latitude' => $latVal,
+                'longitude' => $lngVal,
+                'accuracy' => $accuracyVal,
+                'formatted_address' => $formattedAddress,
+                'location_updated_at' => $locationUpdatedAt,
                 'service_details_json' => $serviceDetails,
                 'schedule_date' => $scheduleDate,
                 'schedule_time' => $scheduleTime,
@@ -142,8 +178,8 @@ class OrderController extends Controller
                 'photo_url' => trim((string) $request->input('photoUrl', '')),
                 'status' => 'Permintaan Masuk',
                 'admin_id' => $adminRow?->legacy_id ?? 'adm-ridwan',
-                'admin_name' => $adminRow?->display_name ?? 'Ridwan Nur Rohman',
-                'admin_wa' => $adminRow?->wa_number ?? '6285320048332',
+                'admin_name' => $officialWaCfg['officialAdminName'] ?: ($adminRow?->display_name ?? 'Admin Resmi JASKAR'),
+                'admin_wa' => $officialWaCfg['officialAdminWa'] ?: '6285199324870',
                 'payment_method' => $chosenMethod,
                 'payment_status' => $initialPayStatus,
                 'quoted_price' => $totalAmount,

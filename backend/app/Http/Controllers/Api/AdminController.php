@@ -831,6 +831,52 @@ class AdminController extends Controller
         return response()->json(['ok' => true, 'paymentConfig' => JaskarHelper::getPaymentConfig()]);
     }
 
+    public function updateWhatsappConfig(Request $request)
+    {
+        $rawWa = (string) $request->input('officialAdminWa', '');
+        $normalized = JaskarHelper::normalizeIndonesianWa($rawWa);
+        if (!JaskarHelper::isValidIndonesianWa($normalized)) {
+            return response()->json([
+                'error' => 'Nomor WhatsApp Admin tidak valid. Gunakan format Indonesia yang benar (contoh: 085199324870 atau 6285199324870, tanpa angka 0 setelah 62).',
+            ], 422);
+        }
+
+        ApplicationSetting::updateOrCreate(
+            ['key' => 'official_admin_wa'],
+            ['value' => $normalized, 'group' => 'whatsapp']
+        );
+
+        if ($request->filled('officialAdminName')) {
+            ApplicationSetting::updateOrCreate(
+                ['key' => 'official_admin_name'],
+                ['value' => trim((string) $request->input('officialAdminName')), 'group' => 'whatsapp']
+            );
+        }
+
+        if ($request->has('gpsMaxAccuracyMeters')) {
+            $maxAcc = (int) $request->input('gpsMaxAccuracyMeters', 150);
+            if ($maxAcc < 10 || $maxAcc > 2000) {
+                return response()->json(['error' => 'Batas akurasi GPS harus antara 10 sampai 2000 meter.'], 422);
+            }
+            ApplicationSetting::updateOrCreate(
+                ['key' => 'gps_max_accuracy_meters'],
+                ['value' => (string) $maxAcc, 'group' => 'gps']
+            );
+        }
+
+        $admin = $request->user();
+        JaskarHelper::logActivity(
+            $admin->legacy_id ?: (string) $admin->id,
+            $admin->display_name,
+            'PENGATURAN_WHATSAPP_GPS',
+            '',
+            "Memperbarui WhatsApp Admin Resmi ({$normalized})",
+            $request->ip()
+        );
+
+        return response()->json(['ok' => true, 'whatsappConfig' => JaskarHelper::getOfficialWhatsappConfig()]);
+    }
+
     public function verifyPayment(Request $request, int $id)
     {
         $existing = Payment::find($id);

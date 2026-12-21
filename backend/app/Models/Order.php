@@ -13,6 +13,7 @@ class Order extends Model
         'ticket_code', 'user_id', 'service_fk_id', 'customer_name', 'customer_wa',
         'service_id', 'service_name', 'category', 'package_id', 'package_label',
         'village', 'address', 'destination', 'pickup_lat', 'pickup_lng', 'pickup_map_url',
+        'latitude', 'longitude', 'accuracy', 'formatted_address', 'location_updated_at',
         'service_details_json', 'schedule_date', 'schedule_time', 'description',
         'notes', 'photo_url', 'status', 'admin_id', 'admin_name', 'admin_wa',
         'assigned_member_id', 'assigned_member_name', 'assigned_member_unit', 'assigned_member_phone',
@@ -25,6 +26,10 @@ class Order extends Model
             'service_details_json' => 'array',
             'pickup_lat' => 'float',
             'pickup_lng' => 'float',
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'accuracy' => 'float',
+            'location_updated_at' => 'datetime',
             'quoted_price' => 'integer',
         ];
     }

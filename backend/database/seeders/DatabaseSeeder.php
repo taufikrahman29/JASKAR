@@ -266,6 +266,9 @@ class DatabaseSeeder extends Seeder
         $defaultConfigs = [
             'auto_reply_enabled' => '1',
             'active_duty_admin_id' => 'adm-ridwan',
+            'official_admin_wa' => '6285199324870',
+            'official_admin_name' => 'Admin Resmi JASKAR',
+            'gps_max_accuracy_meters' => '150',
             'payment_merchant_name' => 'JASA KARTA CIKANCUNG',
             'payment_qris_image_url' => '',
             'payment_qris_enabled' => '0',

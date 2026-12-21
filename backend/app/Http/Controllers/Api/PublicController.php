@@ -184,6 +184,11 @@ class PublicController extends Controller
         return response()->json(JaskarHelper::getPaymentConfig());
     }
 
+    public function publicConfig()
+    {
+        return response()->json(JaskarHelper::getOfficialWhatsappConfig());
+    }
+
     public function upload(Request $request)
     {
         if ($request->hasFile('file')) {

@@ -19,6 +19,7 @@ Route::get('/reviews/public', [PublicController::class, 'publicReviews']);
 Route::get('/bot/config', [PublicController::class, 'botConfig']);
 Route::post('/bot/chat', [PublicController::class, 'botChat'])->middleware('throttle:60,1');
 Route::get('/payment-config', [PublicController::class, 'paymentConfig']);
+Route::get('/public-config', [PublicController::class, 'publicConfig']);
 Route::post('/upload', [PublicController::class, 'upload'])->middleware('throttle:30,1');
 
 // Authentication (Sanctum)
@@ -108,6 +109,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     Route::patch('/duty-admin', [AdminController::class, 'setDutyAdmin']);
 
     Route::patch('/payment-config', [AdminController::class, 'updatePaymentConfig']);
+    Route::patch('/whatsapp-config', [AdminController::class, 'updateWhatsappConfig']);
     Route::patch('/payments/{id}', [AdminController::class, 'verifyPayment']);
     Route::patch('/ppob/{id}', [AdminController::class, 'updatePpob']);
     Route::patch('/custom-requests/{id}', [AdminController::class, 'updateCustomRequest']);

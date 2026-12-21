@@ -198,6 +198,11 @@ export default function AdminPanel({
   const [newFaqAnswer, setNewFaqAnswer] = useState('');
   const [trackingDrafts, setTrackingDrafts] = useState({});
   const [trackingSearch, setTrackingSearch] = useState('');
+  const [waConfigDraft, setWaConfigDraft] = useState({
+    officialAdminWa: '6285199324870',
+    officialAdminName: 'Admin Resmi JASKAR',
+    gpsMaxAccuracyMeters: 150,
+  });
   const botScrollRef = useRef(null);
   const onToastRef = useRef(onToast);
   onToastRef.current = onToast;
@@ -218,6 +223,18 @@ export default function AdminPanel({
       if (data?.botConfig) {
         setBotConfigDraft(data.botConfig);
       }
+      api
+        .getPublicConfig()
+        .then((cfg) => {
+          if (cfg) {
+            setWaConfigDraft({
+              officialAdminWa: cfg.officialAdminWa || '6285199324870',
+              officialAdminName: cfg.officialAdminName || 'Admin Resmi JASKAR',
+              gpsMaxAccuracyMeters: Number(cfg.gpsMaxAccuracyMeters || 150),
+            });
+          }
+        })
+        .catch(() => {});
     } catch (err) {
       onToastRef.current?.(err.message || 'Gagal memuat dashboard admin.');
     } finally {
@@ -3646,6 +3663,150 @@ export default function AdminPanel({
                 <span>Simpan Pengaturan Pembayaran</span>
               </button>
             </form>
+
+            {/* Pengaturan WhatsApp Admin Resmi & Akurasi GPS */}
+            {(() => {
+              const digits = String(waConfigDraft.officialAdminWa || '').replace(/\D/g, '');
+              let normalizedWa = digits;
+              if (normalizedWa.startsWith('0')) {
+                normalizedWa = '62' + normalizedWa.slice(1);
+              } else if (normalizedWa && !normalizedWa.startsWith('62')) {
+                normalizedWa = '62' + normalizedWa;
+              }
+              if (normalizedWa.startsWith('620')) {
+                normalizedWa = '62' + normalizedWa.slice(2).replace(/^0+/, '');
+              }
+              const waValid = /^62[1-9][0-9]{7,13}$/.test(normalizedWa);
+
+              const handleSaveWaConfig = async (e) => {
+                e.preventDefault();
+                if (!waValid) {
+                  onToastRef.current?.(
+                    'Nomor WhatsApp Admin tidak valid. Gunakan format 6285199324870 atau 085199324870 (tanpa angka 0 setelah 62).'
+                  );
+                  return;
+                }
+                setBusyId('wa-cfg');
+                try {
+                  const res = await api.updateWhatsappConfig({
+                    officialAdminWa: normalizedWa,
+                    officialAdminName: waConfigDraft.officialAdminName,
+                    gpsMaxAccuracyMeters: Number(waConfigDraft.gpsMaxAccuracyMeters || 150),
+                  });
+                  if (res?.whatsappConfig) {
+                    setWaConfigDraft({
+                      officialAdminWa: res.whatsappConfig.officialAdminWa,
+                      officialAdminName: res.whatsappConfig.officialAdminName,
+                      gpsMaxAccuracyMeters: res.whatsappConfig.gpsMaxAccuracyMeters,
+                    });
+                  }
+                  onToastRef.current?.('Pengaturan WhatsApp Admin Resmi & GPS tersimpan.');
+                } catch (err) {
+                  onToastRef.current?.(err.message || 'Gagal menyimpan pengaturan WhatsApp.');
+                } finally {
+                  setBusyId('');
+                }
+              };
+
+              return (
+                <form className="booking-card" onSubmit={handleSaveWaConfig}>
+                  <div className="booking-card-head">
+                    <Phone size={17} color="#0C2F75" />
+                    <span>Pengaturan WhatsApp Admin Resmi & Akurasi GPS</span>
+                  </div>
+
+                  <div className="booking-two-col">
+                    <div className="form-group">
+                      <label className="form-label">
+                        Nomor WhatsApp Admin Resmi (Format 62...)
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="6285199324870"
+                        value={waConfigDraft.officialAdminWa || ''}
+                        onChange={(e) =>
+                          setWaConfigDraft((c) => ({ ...c, officialAdminWa: e.target.value }))
+                        }
+                      />
+                      {!waValid ? (
+                        <div className="field-error" style={{ marginTop: 4 }}>
+                          Nomor tidak valid. Contoh benar: 6285199324870 (tanpa 0 setelah 62).
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 11, color: '#15803D', marginTop: 4 }}>
+                          Format valid: https://wa.me/{normalizedWa}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">
+                        Nama Admin Resmi & Batas Akurasi GPS (meter)
+                      </label>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <input
+                          type="text"
+                          className="form-control"
+                          placeholder="Admin Resmi JASKAR"
+                          value={waConfigDraft.officialAdminName || ''}
+                          onChange={(e) =>
+                            setWaConfigDraft((c) => ({ ...c, officialAdminName: e.target.value }))
+                          }
+                        />
+                        <input
+                          type="number"
+                          min={10}
+                          max={2000}
+                          className="form-control"
+                          style={{ maxWidth: 110 }}
+                          title="Batas maksimal akurasi GPS (meter)"
+                          value={waConfigDraft.gpsMaxAccuracyMeters ?? 150}
+                          onChange={(e) =>
+                            setWaConfigDraft((c) => ({
+                              ...c,
+                              gpsMaxAccuracyMeters: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="submit"
+                      className="admin-touch-btn primary compact-btn"
+                      disabled={busyId === 'wa-cfg' || !waValid}
+                    >
+                      <CheckCircle2 size={15} />
+                      <span>Simpan Pengaturan WhatsApp & GPS</span>
+                    </button>
+
+                    <a
+                      href={
+                        waValid
+                          ? `https://wa.me/${normalizedWa}?text=${encodeURIComponent(
+                              'Halo Admin Resmi JASKAR, ini adalah uji koneksi WhatsApp dari Dashboard Admin JASA KARTA.'
+                            )}`
+                          : '#'
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="admin-touch-btn outline-sm"
+                      style={{
+                        textDecoration: 'none',
+                        pointerEvents: waValid ? 'auto' : 'none',
+                        opacity: waValid ? 1 : 0.5,
+                      }}
+                    >
+                      <MessageCircle size={15} />
+                      <span>Uji Koneksi WhatsApp</span>
+                    </a>
+                  </div>
+                </form>
+              );
+            })()}
 
             {/* Filter & Export Financial Report */}
             <div className="booking-card saas-toolbar-card">

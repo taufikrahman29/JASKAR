@@ -26,7 +26,7 @@ import {
 import { api } from '../api/client';
 import { compressImageFile } from '../utils/imageCompress';
 import PaymentCheckoutSection from './PaymentCheckoutSection';
-import RealtimeLocationPicker from './RealtimeLocationPicker';
+import RealtimeLocationPicker, { isValidCoordinates } from './RealtimeLocationPicker';
 import {
   isSpeechSupported,
   primeVoiceEngine,
@@ -195,7 +195,29 @@ export default function PemesananAkunPage({
   const [address, setAddress] = useState(defaultProfile?.address || '');
   const [pickupLat, setPickupLat] = useState(null);
   const [pickupLng, setPickupLng] = useState(null);
+  const [pickupAccuracy, setPickupAccuracy] = useState(null);
+  const [locationUpdatedAt, setLocationUpdatedAt] = useState('');
   const [pickupMapUrl, setPickupMapUrl] = useState('');
+  const [officialWaCfg, setOfficialWaCfg] = useState({
+    officialAdminWa: '6285199324870',
+    officialAdminName: 'Admin Resmi JASKAR',
+    officialAdminWaValid: true,
+    gpsMaxAccuracyMeters: 150,
+  });
+  const [waOpenFailed, setWaOpenFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getPublicConfig()
+      .then((cfg) => {
+        if (active && cfg) setOfficialWaCfg(cfg);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [destination, setDestination] = useState('');
   const [category, setCategory] = useState(
     initialService?.category || categories[0]
@@ -305,7 +327,10 @@ export default function PemesananAkunPage({
     if (!digits || digits.length < 10 || digits.length > 15) {
       errs.whatsapp = 'Nomor WhatsApp harus 10–15 digit (misal 08xxxxxxxxxx).';
     }
-    if (!address.trim() || address.trim().length < 4) {
+    if (!isValidCoordinates(pickupLat, pickupLng)) {
+      errs.address =
+        'Ambil titik lokasi GPS Anda atau pilih titik lokasi di peta terlebih dahulu.';
+    } else if (!address.trim() || address.trim().length < 4) {
       errs.address =
         'Gunakan tombol "Gunakan Lokasi Saya" atau pilih titik lokasi di peta.';
     }
@@ -326,6 +351,8 @@ export default function PemesananAkunPage({
   }, [
     fullName,
     whatsapp,
+    pickupLat,
+    pickupLng,
     address,
     destination,
     destConfig.required,
@@ -382,32 +409,78 @@ export default function PemesananAkunPage({
 
   const selectedAdmin = activeDutyAdmin;
 
-  const buildDutyAdminWaUrl = (ord) => {
-    const waTarget = ord?.adminWa || activeDutyAdmin?.waNumber || '6285320048332';
-    const locationLine = ord.village && ord.address
-      ? `${ord.village} — ${ord.address}`
-      : ord.address || ord.village || '-';
-    const serviceTitle = ord.serviceName
+  const buildOfficialAdminWaMessage = (ord) => {
+    const lat = ord?.latitude ?? ord?.pickupLat;
+    const lng = ord?.longitude ?? ord?.pickupLng;
+    const acc = ord?.accuracy;
+    const addr = ord?.formattedAddress || ord?.address || '-';
+    const mapsUrl =
+      lat !== null && lat !== undefined && lng !== null && lng !== undefined
+        ? `https://www.google.com/maps?q=${lat},${lng}`
+        : ord?.pickupMapUrl || '-';
+    const serviceLabel = ord?.serviceName
       ? `${ord.serviceName}${ord.packageLabel && ord.packageLabel !== ord.serviceName ? ` (${ord.packageLabel})` : ''}`
-      : ord.packageLabel;
-    const text = [
-      'PERMINTAAN LAYANAN BARU — JASA KARTA',
-      `Nomor Tiket: ${ord.ticketCode}`,
+      : ord?.packageLabel || '-';
+    const scheduleStr = [ord?.scheduleDate, ord?.scheduleTime].filter(Boolean).join(' • ');
+
+    const lines = [
+      'ASSALAMUALAIKUM, SALAM KESETIAKAWANAN SOSIAL!',
       '',
-      `Nama Pelanggan: ${ord.customerName}`,
-      `Nomor WhatsApp: ${ord.customerWa}`,
-      `Nama Layanan: ${serviceTitle}`,
-      `Detail Kebutuhan: ${ord.description}`,
-      `Lokasi: ${locationLine}`,
-      ...(ord.pickupMapUrl ? [`Titik GPS: ${ord.pickupMapUrl}`] : []),
-      ...(ord.destination ? [`Tujuan: ${ord.destination}`] : []),
-      `Jadwal: ${ord.scheduleDate} • ${ord.scheduleTime}`,
-      `Catatan Tambahan: ${ord.notes ? ord.notes : '-'}`,
-      `Status: ${ord.status || 'Permintaan Masuk'} (Menunggu Konfirmasi Admin)`,
+      'Karang Taruna Kecamatan Cikancung, Aktifkeun well! 🤝',
       '',
-      'Mohon konfirmasi permintaan layanan ini kepada pelanggan.',
-    ].join('\n');
-    return `https://wa.me/${waTarget}?text=${encodeURIComponent(text)}`;
+      'Halo Admin JASKAR!',
+      '',
+      'Saya ingin mengajukan permintaan layanan JASA KARTA.',
+      '',
+      'DATA PEMESAN',
+      `Nomor Tiket: ${ord?.ticketCode || '-'}`,
+      `Nama: ${ord?.customerName || '-'}`,
+      `WhatsApp: ${ord?.customerWa || '-'}`,
+      '',
+      'TITIK LOKASI PEMESAN',
+      `Alamat: ${addr}`,
+      `Latitude: ${lat ?? '-'}`,
+      `Longitude: ${lng ?? '-'}`,
+      ...(acc !== null && acc !== undefined ? [`Akurasi GPS: ${Math.round(Number(acc))} meter`] : []),
+      `Google Maps: ${mapsUrl}`,
+      '',
+      'DETAIL PESANAN',
+      `Layanan: ${serviceLabel}`,
+      `Kebutuhan: ${ord?.description || '-'}`,
+      ...(ord?.destination ? [`Tujuan: ${ord.destination}`] : []),
+      ...(scheduleStr ? [`Jadwal: ${scheduleStr}`] : []),
+      ...(ord?.notes ? [`Catatan: ${ord.notes}`] : []),
+      '',
+      'Mohon bantuannya untuk melakukan pengecekan, konfirmasi ketersediaan layanan, dan informasi biaya pemesanan.',
+      '',
+      'Hatur nuhun!',
+      '',
+      'JASA KARTA (JASKAR)',
+      'Dekat, Peduli, Siap Membantu.',
+    ];
+    return lines.join('\n');
+  };
+
+  const getValidOfficialWaTarget = (ord) => {
+    const raw = String(officialWaCfg?.officialAdminWa || ord?.adminWa || '').replace(/\D/g, '');
+    if (/^62[1-9][0-9]{7,13}$/.test(raw)) return raw;
+    return '';
+  };
+
+  const buildDutyAdminWaUrl = (ord) => {
+    const waTarget = getValidOfficialWaTarget(ord);
+    if (!waTarget) return '';
+    return `https://wa.me/${waTarget}?text=${encodeURIComponent(buildOfficialAdminWaMessage(ord))}`;
+  };
+
+  const handleCopyWaMessage = async (ord) => {
+    const msg = buildOfficialAdminWaMessage(ord);
+    try {
+      await navigator.clipboard.writeText(msg);
+      onNotifyToast?.('Pesan WhatsApp berhasil disalin!');
+    } catch {
+      onNotifyToast?.('Gagal menyalin otomatis. Silakan salin manual.');
+    }
   };
 
   const handleNextStep = () => {
@@ -471,6 +544,11 @@ export default function PemesananAkunPage({
         pickupLat,
         pickupLng,
         pickupMapUrl,
+        latitude: pickupLat,
+        longitude: pickupLng,
+        accuracy: pickupAccuracy,
+        formattedAddress: address.trim(),
+        locationUpdatedAt: locationUpdatedAt || new Date().toISOString(),
         destination: destConfig.required ? destination.trim() : '',
         scheduleDate: serviceDate,
         scheduleTime: effectiveTime,
@@ -494,15 +572,21 @@ export default function PemesananAkunPage({
         triggerSuccessVoice();
       }
 
-      // Auto-redirect to WhatsApp admin with prefilled order details without blocking TTS
+      // Auto-redirect to Official Admin WhatsApp with prefilled order details without blocking TTS
+      setWaOpenFailed(false);
       const waUrl = buildDutyAdminWaUrl(created);
-      window.setTimeout(() => {
-        try {
-          window.open(waUrl, '_blank', 'noopener,noreferrer');
-        } catch {
-          // Popup blocked fallback: user can tap the WhatsApp button in the modal
-        }
-      }, 650);
+      if (waUrl) {
+        window.setTimeout(() => {
+          try {
+            const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
+            if (!opened) setWaOpenFailed(true);
+          } catch {
+            setWaOpenFailed(true);
+          }
+        }, 650);
+      } else {
+        setWaOpenFailed(true);
+      }
     } catch (err) {
       setSubmitError(err.message || 'Gagal mengirim pemesanan. Coba lagi.');
     } finally {
@@ -662,16 +746,35 @@ export default function PemesananAkunPage({
           </div>
 
           <div className="popup-footer-btns">
-            <a
-              href={buildDutyAdminWaUrl(confirmedOrder)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="wa-submit-btn"
-              style={{ padding: '10px 12px', fontSize: 12.5, textDecoration: 'none' }}
+            {buildDutyAdminWaUrl(confirmedOrder) ? (
+              <a
+                href={buildDutyAdminWaUrl(confirmedOrder)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="wa-submit-btn"
+                style={{ padding: '10px 12px', fontSize: 12.5, textDecoration: 'none' }}
+              >
+                <MessageCircle size={15} />
+                <span>
+                  {waOpenFailed
+                    ? 'Coba Buka WhatsApp Kembali'
+                    : `Kirim ke WA Admin Resmi (${getValidOfficialWaTarget(confirmedOrder)})`}
+                </span>
+              </a>
+            ) : (
+              <div className="field-error" style={{ textAlign: 'center', marginBottom: 4 }}>
+                Nomor WhatsApp Admin Resmi belum valid. Silakan salin pesan di bawah dan hubungi admin.
+              </div>
+            )}
+            <button
+              type="button"
+              className="secondary-btn"
+              style={{ padding: '9px 12px', fontSize: 12.5 }}
+              onClick={() => handleCopyWaMessage(confirmedOrder)}
             >
-              <MessageCircle size={15} />
-              <span>Kirim ke WA {confirmedOrder.adminName}</span>
-            </a>
+              <Copy size={14} />
+              <span>Salin Pesan WhatsApp</span>
+            </button>
             <button
               type="button"
               className="primary-btn"
@@ -801,11 +904,15 @@ export default function PemesananAkunPage({
             <RealtimeLocationPicker
               lat={pickupLat}
               lng={pickupLng}
+              accuracy={pickupAccuracy}
+              maxAccuracyMeters={officialWaCfg?.gpsMaxAccuracyMeters || 150}
               address={address}
               error={showError('address', 1) ? errors.address : ''}
-              onLocationChange={({ lat, lng, address: nextAddr, mapUrl }) => {
+              onLocationChange={({ lat, lng, accuracy, address: nextAddr, mapUrl, locationUpdatedAt: updAt }) => {
                 setPickupLat(lat);
                 setPickupLng(lng);
+                setPickupAccuracy(accuracy ?? null);
+                setLocationUpdatedAt(updAt || new Date().toISOString());
                 setAddress(nextAddr);
                 setPickupMapUrl(mapUrl || '');
                 setTouched((t) => ({ ...t, address: true }));

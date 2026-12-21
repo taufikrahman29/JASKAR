@@ -165,9 +165,14 @@ class JaskarHelper
             'village' => $order->village,
             'address' => $order->address,
             'destination' => $order->destination ?? '',
-            'pickupLat' => $order->pickup_lat,
-            'pickupLng' => $order->pickup_lng,
+            'pickupLat' => $order->latitude ?? $order->pickup_lat,
+            'pickupLng' => $order->longitude ?? $order->pickup_lng,
             'pickupMapUrl' => $order->pickup_map_url ?? '',
+            'latitude' => $order->latitude ?? $order->pickup_lat,
+            'longitude' => $order->longitude ?? $order->pickup_lng,
+            'accuracy' => $order->accuracy !== null ? (float) $order->accuracy : null,
+            'formattedAddress' => $order->formatted_address ?? $order->address,
+            'locationUpdatedAt' => $order->location_updated_at?->toIso8601String(),
             'serviceDetails' => $order->service_details_json ?? (object) [],
             'scheduleDate' => $order->schedule_date,
             'scheduleTime' => $order->schedule_time,
@@ -227,6 +232,46 @@ class JaskarHelper
             'payment' => $payment ? $payment->toArray() : null,
             'createdAt' => $row->created_at?->toIso8601String(),
             'updatedAt' => $row->updated_at?->toIso8601String(),
+        ];
+    }
+
+    public static function normalizeIndonesianWa(?string $raw): string
+    {
+        $digits = preg_replace('/\D/', '', (string) $raw);
+        if ($digits === '') {
+            return '';
+        }
+        if (str_starts_with($digits, '0')) {
+            $digits = '62' . substr($digits, 1);
+        } elseif (!str_starts_with($digits, '62')) {
+            $digits = '62' . $digits;
+        }
+        // Remove erroneous leading zero right after 62 (e.g. 620851 -> 62851)
+        if (str_starts_with($digits, '620')) {
+            $digits = '62' . ltrim(substr($digits, 2), '0');
+        }
+        return $digits;
+    }
+
+    public static function isValidIndonesianWa(string $normalized): bool
+    {
+        return (bool) preg_match('/^62[1-9][0-9]{7,13}$/', $normalized);
+    }
+
+    public static function getOfficialWhatsappConfig(): array
+    {
+        $rawWa = ApplicationSetting::where('key', 'official_admin_wa')->value('value') ?: '6285199324870';
+        $normalized = self::normalizeIndonesianWa($rawWa);
+        $valid = self::isValidIndonesianWa($normalized);
+        $name = ApplicationSetting::where('key', 'official_admin_name')->value('value') ?: 'Admin Resmi JASKAR';
+        $maxAcc = (int) (ApplicationSetting::where('key', 'gps_max_accuracy_meters')->value('value') ?: 150);
+
+        return [
+            'officialAdminWa' => $valid ? $normalized : '',
+            'officialAdminName' => $name,
+            'officialAdminWaValid' => $valid,
+            'officialAdminWaLink' => $valid ? "https://wa.me/{$normalized}" : '',
+            'gpsMaxAccuracyMeters' => max(10, min(2000, $maxAcc)),
         ];
     }
 
