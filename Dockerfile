@@ -8,8 +8,9 @@ RUN apt-get update && apt-get install -y \
     libfreetype6-dev \
     libzip-dev \
     libonig-dev \
+    libsqlite3-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo_mysql mbstring gd zip bcmath exif \
+    && docker-php-ext-install pdo_mysql pdo_sqlite mbstring gd zip bcmath exif \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
@@ -26,4 +27,4 @@ RUN composer dump-autoload --optimize \
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "php artisan config:clear && php artisan migrate --force && php artisan db:seed --force && (php artisan storage:link || true) && php artisan serve --host=0.0.0.0 --port=${PORT:-8000}"]
+CMD ["sh", "-c", "if [ -z \"$APP_KEY\" ]; then export APP_KEY=\"base64:$(php -r 'echo base64_encode(random_bytes(32));')\"; fi; if [ -n \"$MYSQLHOST\" ] || [ -n \"$MYSQL_URL\" ] || [ -n \"$DB_HOST\" ] || [ -n \"$DB_URL\" ]; then export DB_CONNECTION=\"${DB_CONNECTION:-mysql}\"; else export DB_CONNECTION=sqlite; export DB_DATABASE=/tmp/jaskar.sqlite; touch /tmp/jaskar.sqlite; fi; php artisan config:clear && php artisan migrate --force && php artisan db:seed --force && (php artisan storage:link || true) && php artisan serve --host=0.0.0.0 --port=${PORT:-8000}"]
