@@ -10,6 +10,8 @@ use App\Models\ServiceRating;
 use App\Models\User;
 use App\Support\JaskarHelper;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -17,11 +19,25 @@ class PublicController extends Controller
 {
     public function health()
     {
-        return response()->json([
-            'ok' => true,
-            'service' => 'JASA KARTA API (Laravel + MySQL)',
-            'timestamp' => now()->toIso8601String(),
-        ]);
+        try {
+            DB::select('SELECT 1');
+            return response()->json([
+                'ok' => true,
+                'service' => 'JASA KARTA API (Laravel)',
+                'database' => 'connected',
+                'driver' => config('database.default'),
+                'timestamp' => now()->toIso8601String(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Healthcheck database failure: ' . $e->getMessage());
+            return response()->json([
+                'ok' => false,
+                'service' => 'JASA KARTA API (Laravel)',
+                'database' => 'disconnected',
+                'error' => 'Database connection failed',
+                'timestamp' => now()->toIso8601String(),
+            ], 503);
+        }
     }
 
     public function stats()
@@ -173,7 +189,7 @@ class PublicController extends Controller
         if ($request->hasFile('file')) {
             $request->validate(['file' => 'required|image|mimes:png,jpg,jpeg,webp|max:5120']);
             $path = $request->file('file')->store('uploads', 'public');
-            return response()->json(['url' => '/storage/' . $path], 201);
+            return response()->json(['url' => url('/storage/' . $path)], 201);
         }
 
         $dataUrl = $request->input('dataUrl');
@@ -192,7 +208,7 @@ class PublicController extends Controller
         $outName = 'uploads/' . time() . '-' . Str::random(8) . '-' . $safeBase . '.' . $ext;
         Storage::disk('public')->put($outName, $binary);
 
-        return response()->json(['url' => '/storage/' . $outName], 201);
+        return response()->json(['url' => url('/storage/' . $outName)], 201);
     }
 }
 
