@@ -874,7 +874,11 @@ class AdminController extends Controller
             $request->ip()
         );
 
-        return response()->json(['ok' => true, 'whatsappConfig' => JaskarHelper::getOfficialWhatsappConfig()]);
+        return response()->json([
+            'ok' => true,
+            'whatsappConfig' => JaskarHelper::getOfficialWhatsappConfig(),
+            'dutyAdmins' => JaskarHelper::getDutyAdminsWithStatus(),
+        ]);
     }
 
     public function verifyPayment(Request $request, int $id)

@@ -1262,7 +1262,12 @@ export default function AdminPanel({
                           gpsMaxAccuracyMeters: res.whatsappConfig.gpsMaxAccuracyMeters,
                         });
                       }
-                      onToastRef.current?.(`Nomor Admin Tetap (${normWa}) tersimpan.`);
+                      if (res?.dutyAdmins) {
+                        setDashboard((prev) => (prev ? { ...prev, dutyAdmins: res.dutyAdmins } : prev));
+                      }
+                      onToastRef.current?.(`Nomor Admin Tetap (${normWa}) tersimpan & tersinkron.`);
+                      await fetchDashboard();
+                      onDataChanged?.();
                     } catch (err) {
                       onToastRef.current?.(err.message || 'Gagal menyimpan nomor Admin Tetap.');
                     } finally {
@@ -3811,7 +3816,12 @@ export default function AdminPanel({
                       gpsMaxAccuracyMeters: res.whatsappConfig.gpsMaxAccuracyMeters,
                     });
                   }
-                  onToastRef.current?.('Pengaturan WhatsApp Admin Resmi & GPS tersimpan.');
+                  if (res?.dutyAdmins) {
+                    setDashboard((prev) => (prev ? { ...prev, dutyAdmins: res.dutyAdmins } : prev));
+                  }
+                  onToastRef.current?.('Pengaturan WhatsApp Admin Resmi & GPS tersimpan & tersinkron.');
+                  await fetchDashboard();
+                  onDataChanged?.();
                 } catch (err) {
                   onToastRef.current?.(err.message || 'Gagal menyimpan pengaturan WhatsApp.');
                 } finally {
