@@ -202,6 +202,8 @@ export default function AdminPanel({
     officialAdminWa: '6285199324870',
     officialAdminName: 'Admin Resmi JASKAR',
     gpsMaxAccuracyMeters: 150,
+    activeDutyAdminId: 'adm-official',
+    adminDutySchedule: 'Setiap Hari 07.00 - 20.00 WIB',
   });
   const botScrollRef = useRef(null);
   const onToastRef = useRef(onToast);
@@ -231,6 +233,8 @@ export default function AdminPanel({
               officialAdminWa: cfg.officialAdminWa || '6285199324870',
               officialAdminName: cfg.officialAdminName || 'Admin Resmi JASKAR',
               gpsMaxAccuracyMeters: Number(cfg.gpsMaxAccuracyMeters || 150),
+              activeDutyAdminId: cfg.activeDutyAdminId || 'adm-official',
+              adminDutySchedule: cfg.adminDutySchedule || 'Setiap Hari 07.00 - 20.00 WIB',
             });
           }
         })
@@ -1194,20 +1198,50 @@ export default function AdminPanel({
                 <div className="duty-banner-head">
                   <div>
                     <div className="saas-topbar-eyebrow">
-                      ADMIN RESMI JASKAR (ADMIN TETAP) & STATUS PIKET
+                      PENGATURAN JADWAL ADMIN AKTIF & ADMIN TETAP JASKAR
                     </div>
                     <div className="duty-banner-sub">
-                      Seluruh permintaan & konfirmasi pesanan masuk ke WhatsApp Admin Resmi ({waConfigDraft.officialAdminWa || '6285199324870'}). Admin piket harian (Ridwan & Felipe) saat ini nonaktif.
+                      Atur admin yang aktif bertugas dan jadwal piketnya. Seluruh permintaan & konfirmasi tetap terpusat ke WhatsApp Admin Resmi ({waConfigDraft.officialAdminWa || '6285199324870'}) • Jadwal: <strong>{waConfigDraft.adminDutySchedule || 'Setiap Hari 07.00 - 20.00 WIB'}</strong>.
                     </div>
                   </div>
                 </div>
                 <div className="duty-admin-grid">
-                  {dutyAdmins.map((adm) => {
+                  {(() => {
+                    const currentActiveId = waConfigDraft.activeDutyAdminId || activeDutyAdminId || 'adm-official';
+                    const isOfficialActive = currentActiveId === 'adm-official';
                     return (
-                      <div
+                      <button
+                        type="button"
+                        disabled={busyId === 'duty-adm-official'}
+                        className={`duty-admin-card ${isOfficialActive ? 'active' : ''}`}
+                        onClick={() => handleChangeDutyAdmin('adm-official', waConfigDraft.officialAdminName || 'Admin Resmi JASKAR')}
+                      >
+                        <div className="duty-admin-avatar" style={{ background: '#0C2F75', color: '#FFFFFF' }}>
+                          J
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                          <div className="duty-admin-name">{waConfigDraft.officialAdminName || 'Admin Resmi JASKAR'}</div>
+                          <div className="duty-admin-phone">
+                            WA Utama: {waConfigDraft.officialAdminWa || '6285199324870'}
+                          </div>
+                        </div>
+                        <span className={`duty-pill ${isOfficialActive ? 'on' : 'off'}`}>
+                          {isOfficialActive ? '🟢 Aktif (Admin Tetap)' : 'Aktifkan Tetap'}
+                        </span>
+                      </button>
+                    );
+                  })()}
+                  {dutyAdmins.map((adm) => {
+                    const currentActiveId = waConfigDraft.activeDutyAdminId || activeDutyAdminId || 'adm-official';
+                    const isActive = adm.id === currentActiveId;
+                    return (
+                      <button
                         key={adm.id}
-                        className="duty-admin-card"
-                        style={{ opacity: 0.62, cursor: 'default' }}
+                        type="button"
+                        disabled={busyId === `duty-${adm.id}`}
+                        className={`duty-admin-card ${isActive ? 'active' : ''}`}
+                        style={!isActive ? { opacity: 0.72 } : undefined}
+                        onClick={() => handleChangeDutyAdmin(adm.id, adm.name)}
                       >
                         <div className="duty-admin-avatar">
                           {adm.name.charAt(0)}
@@ -1218,10 +1252,10 @@ export default function AdminPanel({
                             WA: {adm.phoneDisplay}
                           </div>
                         </div>
-                        <span className="duty-pill off">
-                          Nonaktif
+                        <span className={`duty-pill ${isActive ? 'on' : 'off'}`}>
+                          {isActive ? '🟢 Aktif Piket' : 'Nonaktif'}
                         </span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -1249,12 +1283,15 @@ export default function AdminPanel({
                         officialAdminWa: normWa,
                         officialAdminName: waConfigDraft.officialAdminName || 'Admin Resmi JASKAR',
                         gpsMaxAccuracyMeters: Number(waConfigDraft.gpsMaxAccuracyMeters || 150),
+                        adminDutySchedule: waConfigDraft.adminDutySchedule || 'Setiap Hari 07.00 - 20.00 WIB',
                       });
                       if (res?.whatsappConfig) {
                         setWaConfigDraft({
                           officialAdminWa: res.whatsappConfig.officialAdminWa,
                           officialAdminName: res.whatsappConfig.officialAdminName,
                           gpsMaxAccuracyMeters: res.whatsappConfig.gpsMaxAccuracyMeters,
+                          activeDutyAdminId: res.whatsappConfig.activeDutyAdminId || 'adm-official',
+                          adminDutySchedule: res.whatsappConfig.adminDutySchedule || 'Setiap Hari 07.00 - 20.00 WIB',
                         });
                       }
                       if (res?.dutyAdmins) {
@@ -1299,11 +1336,22 @@ export default function AdminPanel({
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', flex: '1 1 320px', justifyContent: 'flex-end' }}>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', flex: '1 1 380px', justifyContent: 'flex-end' }}>
                         <input
                           type="text"
                           className="form-control"
-                          style={{ maxWidth: 200, minHeight: 38, padding: '6px 10px', fontSize: 12.5 }}
+                          style={{ maxWidth: 210, minHeight: 38, padding: '6px 10px', fontSize: 12.5 }}
+                          placeholder="Jadwal aktif (misal 07.00 - 20.00 WIB)"
+                          aria-label="Jadwal Admin Aktif"
+                          value={waConfigDraft.adminDutySchedule || ''}
+                          onChange={(e) =>
+                            setWaConfigDraft((c) => ({ ...c, adminDutySchedule: e.target.value }))
+                          }
+                        />
+                        <input
+                          type="text"
+                          className="form-control"
+                          style={{ maxWidth: 165, minHeight: 38, padding: '6px 10px', fontSize: 12.5 }}
                           placeholder="6285199324870"
                           aria-label="Nomor WhatsApp Admin Tetap"
                           value={waConfigDraft.officialAdminWa || ''}

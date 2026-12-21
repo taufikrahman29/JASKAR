@@ -265,7 +265,8 @@ class DatabaseSeeder extends Seeder
         // Seed Default Bot & Payment Config
         $defaultConfigs = [
             'auto_reply_enabled' => '1',
-            'active_duty_admin_id' => 'adm-ridwan',
+            'active_duty_admin_id' => 'adm-official',
+            'admin_duty_schedule' => 'Setiap Hari 07.00 - 20.00 WIB',
             'official_admin_wa' => '6285199324870',
             'official_admin_name' => 'Admin Resmi JASKAR',
             'gps_max_accuracy_meters' => '150',

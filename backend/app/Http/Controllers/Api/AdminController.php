@@ -779,12 +779,22 @@ class AdminController extends Controller
     public function setDutyAdmin(Request $request)
     {
         $adminId = (string) $request->input('adminId', '');
-        $target = User::where('legacy_id', $adminId)->where('role', 'admin')->where('legacy_id', '!=', 'adm-ketua')->first();
-        if (!$target) {
-            return response()->json(['error' => 'Admin penanggung jawab tidak valid.'], 400);
+        $targetName = 'Admin Resmi JASKAR (Admin Tetap)';
+        $resolvedId = 'adm-official';
+
+        if ($adminId !== 'adm-official') {
+            $target = User::where('legacy_id', $adminId)->where('role', 'admin')->where('legacy_id', '!=', 'adm-ketua')->first();
+            if (!$target) {
+                return response()->json(['error' => 'Admin penanggung jawab tidak valid.'], 400);
+            }
+            $resolvedId = $target->legacy_id;
+            $targetName = $target->display_name;
         }
 
-        ApplicationSetting::updateOrCreate(['key' => 'active_duty_admin_id'], ['value' => $target->legacy_id, 'group' => 'general']);
+        ApplicationSetting::updateOrCreate(['key' => 'active_duty_admin_id'], ['value' => $resolvedId, 'group' => 'general']);
+        if ($request->filled('schedule')) {
+            ApplicationSetting::updateOrCreate(['key' => 'admin_duty_schedule'], ['value' => trim((string) $request->input('schedule')), 'group' => 'general']);
+        }
 
         $admin = $request->user();
         JaskarHelper::logActivity(
@@ -792,13 +802,14 @@ class AdminController extends Controller
             $admin->display_name,
             'ATUR_ADMIN_PIKET',
             '',
-            "Penanggung jawab harian diatur ke {$target->display_name} ({$target->phone})",
+            "Admin aktif diatur ke {$targetName}",
             $request->ip()
         );
 
         return response()->json([
             'ok' => true,
-            'activeDutyAdminId' => $target->legacy_id,
+            'activeDutyAdminId' => $resolvedId,
+            'whatsappConfig' => JaskarHelper::getOfficialWhatsappConfig(),
             'dutyAdmins' => JaskarHelper::getDutyAdminsWithStatus(),
         ]);
     }
@@ -861,6 +872,13 @@ class AdminController extends Controller
             ApplicationSetting::updateOrCreate(
                 ['key' => 'gps_max_accuracy_meters'],
                 ['value' => (string) $maxAcc, 'group' => 'gps']
+            );
+        }
+
+        if ($request->filled('adminDutySchedule')) {
+            ApplicationSetting::updateOrCreate(
+                ['key' => 'admin_duty_schedule'],
+                ['value' => trim((string) $request->input('adminDutySchedule')), 'group' => 'general']
             );
         }
 

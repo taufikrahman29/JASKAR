@@ -265,6 +265,7 @@ class JaskarHelper
         $valid = self::isValidIndonesianWa($normalized);
         $name = ApplicationSetting::where('key', 'official_admin_name')->value('value') ?: 'Admin Resmi JASKAR';
         $maxAcc = (int) (ApplicationSetting::where('key', 'gps_max_accuracy_meters')->value('value') ?: 150);
+        $schedule = ApplicationSetting::where('key', 'admin_duty_schedule')->value('value') ?: 'Setiap Hari 07.00 - 20.00 WIB';
 
         return [
             'officialAdminWa' => $valid ? $normalized : '',
@@ -272,6 +273,8 @@ class JaskarHelper
             'officialAdminWaValid' => $valid,
             'officialAdminWaLink' => $valid ? "https://wa.me/{$normalized}" : '',
             'gpsMaxAccuracyMeters' => max(10, min(2000, $maxAcc)),
+            'activeDutyAdminId' => self::getActiveDutyAdminId(),
+            'adminDutySchedule' => $schedule,
         ];
     }
 
@@ -288,7 +291,7 @@ class JaskarHelper
 
     public static function getActiveDutyAdminId(): string
     {
-        return ApplicationSetting::where('key', 'active_duty_admin_id')->value('value') ?: 'adm-ridwan';
+        return ApplicationSetting::where('key', 'active_duty_admin_id')->value('value') ?: 'adm-official';
     }
 
     public static function getDutyAdminsWithStatus(): array
@@ -309,8 +312,9 @@ class JaskarHelper
             ->unique()
             ->flip();
 
-        return $admins->map(function ($r) use ($officialWa, $officialDisplay) {
+        return $admins->map(function ($r) use ($activeDutyId, $activeTokenUserIds, $officialWa, $officialDisplay) {
             $lid = $r->legacy_id ?: (string) $r->id;
+            $isActive = $lid === $activeDutyId;
             return [
                 'id' => $lid,
                 'name' => $r->display_name,
@@ -318,11 +322,11 @@ class JaskarHelper
                 'waNumber' => $officialWa,
                 'role' => 'Admin JASA KARTA',
                 'specialty' => $r->specialty,
-                'isConnected' => false,
-                'available' => false,
-                'isActiveDuty' => false,
+                'isConnected' => $isActive && ($activeTokenUserIds->has($r->id) || $activeTokenUserIds->count() > 0),
+                'available' => $isActive,
+                'isActiveDuty' => $isActive,
             ];
-        })->values()->all();
+        })->sortByDesc('isActiveDuty')->values()->all();
     }
 
     public static function getBotConfig(): array
