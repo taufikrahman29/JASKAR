@@ -457,7 +457,7 @@ class JaskarHelper
                 ];
             }
             return [
-                'reply' => "Nomor tiket *{$code}* belum ditemukan di sistem. Pastikan format tiket benar atau hubungi Admin Ridwan (085320048332) / Felipe (0895632180100).",
+                'reply' => "Nomor tiket *{$code}* belum ditemukan di sistem. Pastikan format tiket benar atau hubungi Admin Resmi JASKAR (WA: 0851-9932-4870 / 6285199324870).",
                 'matchedType' => 'ticket_not_found',
             ];
         }
@@ -530,9 +530,9 @@ class JaskarHelper
         if (str_contains($q, 'admin') || str_contains($q, 'wa') || str_contains($q, 'whatsapp') || str_contains($q, 'kontak') || str_contains($q, 'hubungi')) {
             return [
                 'reply' => implode("\n", [
-                    "📞 *Kontak Resmi Admin JASA KARTA:*",
-                    "• Ridwan Nur Rohman — WA 085320048332",
-                    "• Felipe Armando Siboro — WA 0895632180100",
+                    "📞 *Kontak Resmi Admin JASA KARTA (Terpusat):*",
+                    "• Admin Resmi JASKAR — WA 0851-9932-4870 (https://wa.me/6285199324870)",
+                    "• Admin Piket Harian: Ridwan Nur Rohman & Felipe Armando Siboro",
                     "Operasional setiap hari pukul 07.00 – 20.00 WIB.",
                 ]),
                 'matchedType' => 'admin_contacts',

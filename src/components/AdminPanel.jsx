@@ -1197,7 +1197,7 @@ export default function AdminPanel({
                       ADMIN PENANGGUNG JAWAB PIKET HARIAN
                     </div>
                     <div className="duty-banner-sub">
-                      Pilih admin yang bertugas menerima konfirmasi & kontak pesanan baru hari ini (misal hari ini Ridwan, besok Felipe).
+                      Pilih admin yang bertugas hari ini (Ridwan atau Felipe) — seluruh konfirmasi & kontak pesanan baru terpusat ke WhatsApp Admin Resmi ({waConfigDraft.officialAdminWa || '6285199324870'}).
                     </div>
                   </div>
                 </div>
