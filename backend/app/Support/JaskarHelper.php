@@ -309,7 +309,7 @@ class JaskarHelper
             ->unique()
             ->flip();
 
-        return $admins->map(function ($r) use ($activeDutyId, $activeTokenUserIds, $officialWa, $officialDisplay) {
+        return $admins->map(function ($r) use ($officialWa, $officialDisplay) {
             $lid = $r->legacy_id ?: (string) $r->id;
             return [
                 'id' => $lid,
@@ -318,11 +318,11 @@ class JaskarHelper
                 'waNumber' => $officialWa,
                 'role' => 'Admin JASA KARTA',
                 'specialty' => $r->specialty,
-                'isConnected' => $activeTokenUserIds->has($r->id) || $activeTokenUserIds->count() > 0,
-                'available' => (bool) $r->available,
-                'isActiveDuty' => $lid === $activeDutyId,
+                'isConnected' => false,
+                'available' => false,
+                'isActiveDuty' => false,
             ];
-        })->sortByDesc('isActiveDuty')->values()->all();
+        })->values()->all();
     }
 
     public static function getBotConfig(): array

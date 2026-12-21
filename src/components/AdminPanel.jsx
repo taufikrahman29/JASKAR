@@ -1194,23 +1194,20 @@ export default function AdminPanel({
                 <div className="duty-banner-head">
                   <div>
                     <div className="saas-topbar-eyebrow">
-                      ADMIN PENANGGUNG JAWAB PIKET HARIAN
+                      ADMIN RESMI JASKAR (ADMIN TETAP) & STATUS PIKET
                     </div>
                     <div className="duty-banner-sub">
-                      Pilih admin yang bertugas hari ini (Ridwan atau Felipe) — seluruh konfirmasi & kontak pesanan baru terpusat ke WhatsApp Admin Resmi ({waConfigDraft.officialAdminWa || '6285199324870'}).
+                      Seluruh permintaan & konfirmasi pesanan masuk ke WhatsApp Admin Resmi ({waConfigDraft.officialAdminWa || '6285199324870'}). Admin piket harian (Ridwan & Felipe) saat ini nonaktif.
                     </div>
                   </div>
                 </div>
                 <div className="duty-admin-grid">
                   {dutyAdmins.map((adm) => {
-                    const isActive = adm.id === activeDutyAdminId;
                     return (
-                      <button
+                      <div
                         key={adm.id}
-                        type="button"
-                        disabled={busyId === `duty-${adm.id}`}
-                        className={`duty-admin-card ${isActive ? 'active' : ''}`}
-                        onClick={() => handleChangeDutyAdmin(adm.id, adm.name)}
+                        className="duty-admin-card"
+                        style={{ opacity: 0.62, cursor: 'default' }}
                       >
                         <div className="duty-admin-avatar">
                           {adm.name.charAt(0)}
@@ -1221,12 +1218,10 @@ export default function AdminPanel({
                             WA: {adm.phoneDisplay}
                           </div>
                         </div>
-                        <span
-                          className={`duty-pill ${isActive ? 'on' : 'off'}`}
-                        >
-                          {isActive ? '🟢 Piket Hari Ini' : 'Pilih Piket'}
+                        <span className="duty-pill off">
+                          Nonaktif
                         </span>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
