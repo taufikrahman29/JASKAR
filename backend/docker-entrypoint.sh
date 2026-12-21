@@ -54,9 +54,10 @@ if [ -n "$MYSQLHOST" ] || [ -n "$MYSQL_URL" ] || [ -n "$DB_HOST" ] || [ -n "$DB_
   done
 else
   export DB_CONNECTION="sqlite"
-  export DB_DATABASE="/tmp/jaskar.sqlite"
-  touch /tmp/jaskar.sqlite
-  echo "[JASKAR] No MySQL env detected; using SQLite fallback at /tmp/jaskar.sqlite"
+  export DB_DATABASE="/app/storage/app/jaskar.sqlite"
+  mkdir -p /app/storage/app
+  touch /app/storage/app/jaskar.sqlite
+  echo "[JASKAR] No MySQL env detected; using SQLite fallback at /app/storage/app/jaskar.sqlite"
 fi
 
 # Ensure writable storage & symlink
@@ -69,6 +70,9 @@ php artisan migrate --force
 php artisan db:seed --force
 php artisan storage:link || true
 
+# Re-apply www-data ownership after root-run artisan commands (e.g. sqlite / cache files)
+chown -R www-data:www-data storage bootstrap/cache
+
 # Production optimization caches
 php artisan config:cache
 php artisan route:cache
@@ -76,3 +80,4 @@ php artisan view:cache
 
 echo "[JASKAR] Starting Apache on 0.0.0.0:${PORT_TO_USE}..."
 exec apache2-foreground
+
