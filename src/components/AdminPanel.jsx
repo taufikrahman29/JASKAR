@@ -1230,6 +1230,117 @@ export default function AdminPanel({
                     );
                   })}
                 </div>
+
+                {/* Nomor Admin Tetap (WhatsApp Resmi JASKAR) */}
+                {(() => {
+                  const digits = String(waConfigDraft.officialAdminWa || '').replace(/\D/g, '');
+                  let normWa = digits;
+                  if (normWa.startsWith('0')) normWa = '62' + normWa.slice(1);
+                  else if (normWa && !normWa.startsWith('62')) normWa = '62' + normWa;
+                  if (normWa.startsWith('620')) normWa = '62' + normWa.slice(2).replace(/^0+/, '');
+                  const isWaOk = /^62[1-9][0-9]{7,13}$/.test(normWa);
+
+                  const saveQuickWa = async (e) => {
+                    e.preventDefault();
+                    if (!isWaOk) {
+                      onToastRef.current?.(
+                        'Nomor Admin Tetap tidak valid. Contoh: 085199324870 atau 6285199324870.'
+                      );
+                      return;
+                    }
+                    setBusyId('wa-cfg-top');
+                    try {
+                      const res = await api.updateWhatsappConfig({
+                        officialAdminWa: normWa,
+                        officialAdminName: waConfigDraft.officialAdminName || 'Admin Resmi JASKAR',
+                        gpsMaxAccuracyMeters: Number(waConfigDraft.gpsMaxAccuracyMeters || 150),
+                      });
+                      if (res?.whatsappConfig) {
+                        setWaConfigDraft({
+                          officialAdminWa: res.whatsappConfig.officialAdminWa,
+                          officialAdminName: res.whatsappConfig.officialAdminName,
+                          gpsMaxAccuracyMeters: res.whatsappConfig.gpsMaxAccuracyMeters,
+                        });
+                      }
+                      onToastRef.current?.(`Nomor Admin Tetap (${normWa}) tersimpan.`);
+                    } catch (err) {
+                      onToastRef.current?.(err.message || 'Gagal menyimpan nomor Admin Tetap.');
+                    } finally {
+                      setBusyId('');
+                    }
+                  };
+
+                  return (
+                    <form
+                      onSubmit={saveQuickWa}
+                      style={{
+                        marginTop: 12,
+                        paddingTop: 12,
+                        borderTop: '1px solid #E2E8F0',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 10,
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 220 }}>
+                        <div className="duty-admin-avatar" style={{ background: '#0C2F75', color: '#FFFFFF' }}>
+                          J
+                        </div>
+                        <div>
+                          <div className="duty-admin-name" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span>{waConfigDraft.officialAdminName || 'Admin Resmi JASKAR'}</span>
+                            <span className="duty-pill on">📌 Admin Tetap</span>
+                          </div>
+                          <div className="duty-admin-phone">
+                            WA Utama: {isWaOk ? normWa : 'Belum valid'} (tujuan seluruh 12 layanan)
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', flex: '1 1 320px', justifyContent: 'flex-end' }}>
+                        <input
+                          type="text"
+                          className="form-control"
+                          style={{ maxWidth: 200, minHeight: 38, padding: '6px 10px', fontSize: 12.5 }}
+                          placeholder="6285199324870"
+                          aria-label="Nomor WhatsApp Admin Tetap"
+                          value={waConfigDraft.officialAdminWa || ''}
+                          onChange={(e) =>
+                            setWaConfigDraft((c) => ({ ...c, officialAdminWa: e.target.value }))
+                          }
+                        />
+                        <button
+                          type="submit"
+                          className="admin-touch-btn primary compact-btn"
+                          disabled={busyId === 'wa-cfg-top' || !isWaOk}
+                          style={{ minHeight: 38, padding: '6px 12px', fontSize: 12 }}
+                        >
+                          <CheckCircle2 size={14} />
+                          <span>Simpan Admin Tetap</span>
+                        </button>
+                        <a
+                          href={isWaOk ? `https://wa.me/${normWa}?text=${encodeURIComponent('Halo Admin Tetap JASKAR, uji koneksi WhatsApp berhasil.')}` : '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="admin-touch-btn outline-sm"
+                          style={{
+                            minHeight: 38,
+                            padding: '6px 12px',
+                            fontSize: 12,
+                            textDecoration: 'none',
+                            pointerEvents: isWaOk ? 'auto' : 'none',
+                            opacity: isWaOk ? 1 : 0.5,
+                          }}
+                        >
+                          <MessageCircle size={14} />
+                          <span>Uji WA</span>
+                        </a>
+                      </div>
+                    </form>
+                  );
+                })()}
               </div>
             )}
 
