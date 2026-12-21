@@ -356,3 +356,4 @@ export default function HowItWorksSection({ onStartBooking }) {
     </section>
   );
 }
+

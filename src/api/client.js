@@ -1,4 +1,9 @@
 const TOKEN_KEY = 'jaskar_auth_token_v1';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+function buildUrl(path) {
+  return `${API_BASE}${path}`;
+}
 
 function getStoredToken() {
   try {
@@ -22,21 +27,22 @@ function setStoredToken(token) {
 
 async function request(path, options = {}) {
   const token = getStoredToken();
-  const res = await fetch(path, {
+  const res = await fetch(buildUrl(path), {
     credentials: 'include',
     ...options,
     headers: {
+      Accept: 'application/json',
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && path !== '/api/auth/login') {
+  if (res.status === 401 && path !== '/api/auth/login' && path !== '/api/login') {
     setStoredToken('');
   }
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    throw new Error(data.error || data.message || `Request failed (${res.status})`);
   }
   return data;
 }

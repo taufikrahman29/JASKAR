@@ -30,3 +30,4 @@ export function compressImageFile(file, maxDim = 1200, quality = 0.78) {
     reader.readAsDataURL(file);
   });
 }
+
