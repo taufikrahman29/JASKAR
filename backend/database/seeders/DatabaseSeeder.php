@@ -331,5 +331,85 @@ class DatabaseSeeder extends Seeder
                 'is_willing' => false,
             ]
         );
+
+        // Seed 38 Karang Taruna Cikancung JASKAR Driver accounts (#1 Ridwan & #6 Felipe already seeded as admin)
+        $jaskarBatchDrivers = [
+            ['username' => 'yakub', 'name' => 'Muhamad Yakub', 'phone' => '6288971458865'],
+            ['username' => 'mridwan', 'name' => 'Muhamad Ridwan', 'phone' => '6281211833380'],
+            ['username' => 'rilvan', 'name' => 'Rilvan Fadilah', 'phone' => '6281394769139'],
+            ['username' => 'taufik', 'name' => 'Taufik Rahman', 'phone' => '6282214139962'],
+            ['username' => 'agil', 'name' => 'Agil Mulyana', 'phone' => '62889404656'],
+            ['username' => 'jajang', 'name' => 'Jajang Nurjaman', 'phone' => ''],
+            ['username' => 'ahmadrosidin', 'name' => 'Ahmad Rosidin', 'phone' => '6282318628254'],
+            ['username' => 'abdulah', 'name' => 'Abdulah Algifari', 'phone' => '6289528262090'],
+            ['username' => 'ariindra', 'name' => 'Ari Indra', 'phone' => ''],
+            ['username' => 'budimulyadi', 'name' => 'Budi Mulyadi', 'phone' => ''],
+            ['username' => 'bayu', 'name' => 'Bayu Moch. Ridwan', 'phone' => '6285157523385'],
+            ['username' => 'dadan', 'name' => 'Dadan Dandy', 'phone' => '6288220958099'],
+            ['username' => 'jamil', 'name' => 'Muhamad Jamil', 'phone' => ''],
+            ['username' => 'yari', 'name' => 'Yari Ardiansyah', 'phone' => '6282117998570'],
+            ['username' => 'rafli', 'name' => 'Rafli Ariesta', 'phone' => '628982684144'],
+            ['username' => 'rizkifauzan', 'name' => 'Rizki Fauzan', 'phone' => ''],
+            ['username' => 'robby', 'name' => 'Robby Riandi', 'phone' => '62882001081778'],
+            ['username' => 'yuda', 'name' => 'Yuda Maulana', 'phone' => '6283192217608'],
+            ['username' => 'budiburhanudin', 'name' => 'Budi Burhanudin', 'phone' => '628997057607'],
+            ['username' => 'asepmuhidin', 'name' => 'Asep Muhidin', 'phone' => ''],
+            ['username' => 'lukman', 'name' => 'Lukman Hakim', 'phone' => '6285856781985'],
+            ['username' => 'cepdikdik', 'name' => 'Cep Dik Dik P. T', 'phone' => '62896068895'],
+            ['username' => 'ayi', 'name' => 'Ayi Saepudin', 'phone' => '6283194692799'],
+            ['username' => 'djyusup', 'name' => 'D.J. Yusup', 'phone' => ''],
+            ['username' => 'ahmadsolahudin', 'name' => 'Ahmad Solahudin', 'phone' => ''],
+            ['username' => 'wilham', 'name' => 'Wilham Rifqi Rifaldy', 'phone' => '628814516820'],
+            ['username' => 'iwan', 'name' => 'Iwan Setiawan', 'phone' => ''],
+            ['username' => 'nuril', 'name' => 'Nuril Akbar H', 'phone' => '6288218994357'],
+            ['username' => 'ujang', 'name' => 'Ujang Saepuloh', 'phone' => '6289656589533'],
+            ['username' => 'asephendra', 'name' => 'Asep Hendra Pamungkas', 'phone' => '62895346245897'],
+            ['username' => 'suwadi', 'name' => 'Suwadi', 'phone' => '628954266910'],
+            ['username' => 'irwandi', 'name' => 'Irwandi Hadiansyah', 'phone' => '6283174874093'],
+            ['username' => 'gian', 'name' => 'Gian Permana Putra', 'phone' => ''],
+            ['username' => 'popo', 'name' => 'Popo Saprudin', 'phone' => '62895359758295'],
+            ['username' => 'obi', 'name' => 'Obi Salam', 'phone' => ''],
+            ['username' => 'misbahul', 'name' => 'Misbahul Munir', 'phone' => ''],
+            ['username' => 'rafi', 'name' => 'Rafi Cahya Sumirat', 'phone' => '6285871547798'],
+            ['username' => 'alfi', 'name' => 'Alfi Nur Rizki', 'phone' => '6288224562911'],
+        ];
+
+        $batchPassHash = Hash::make('Jaskar#2026');
+        foreach ($jaskarBatchDrivers as $idx => $item) {
+            $u = User::firstOrCreate(
+                ['username' => $item['username']],
+                [
+                    'legacy_id' => 'drv-kt-' . ($idx + 1),
+                    'name' => $item['name'],
+                    'display_name' => $item['name'],
+                    'email' => $item['username'] . '@driver.jaskar.local',
+                    'password' => $batchPassHash,
+                    'role_id' => $roleModels['driver']->id ?? null,
+                    'role' => 'driver',
+                    'phone' => $item['phone'],
+                    'wa_number' => $item['phone'],
+                    'unit' => 'Motor',
+                    'specialty' => 'Mitra Driver Karang Taruna',
+                    'village' => 'Kecamatan Cikancung',
+                    'avatar_url' => '',
+                    'status_avail' => 'offline',
+                    'available' => true,
+                ]
+            );
+            Driver::firstOrCreate(
+                ['user_id' => $u->id],
+                [
+                    'full_name' => $item['name'],
+                    'wa_number' => $item['phone'],
+                    'avatar_url' => '',
+                    'vehicle_type' => 'Motor',
+                    'vehicle_brand' => '',
+                    'plate_number' => '',
+                    'is_active' => true,
+                    'is_online' => false,
+                    'is_willing' => false,
+                ]
+            );
+        }
     }
 }
