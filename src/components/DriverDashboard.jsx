@@ -5,10 +5,10 @@ import {
   Bell,
   Bike,
   CheckCircle2,
-  Clock,
   Crosshair,
   ExternalLink,
   History,
+  Home,
   ImagePlus,
   Loader2,
   LogOut,
@@ -16,7 +16,6 @@ import {
   MessageCircle,
   Navigation,
   Power,
-  RefreshCw,
   Star,
   User,
   Wallet,
@@ -24,7 +23,6 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { compressImageFile } from '../utils/imageCompress';
-import KarangTarunaLogo from './KarangTarunaLogo';
 
 const formatRupiah = (n) =>
   `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
@@ -104,7 +102,6 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
         }
       }
 
-      // Trigger Push / Browser Notification + Audio Alert for brand-new offers
       const offers = res?.pendingOffers || [];
       for (const off of offers) {
         if (!seenOffersRef.current.has(off.assignmentId)) {
@@ -144,7 +141,6 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
     return () => window.clearInterval(timer);
   }, [fetchDashboard]);
 
-  // Register Service Worker for background notifications
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -158,7 +154,7 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
     try {
       await api.updateDriverLocation({ latitude: lat, longitude: lng, accuracy });
     } catch {
-      // silent retry on next GPS tick
+      // silent retry
     }
   }, []);
 
@@ -183,7 +179,7 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
           status: 'error',
           message:
             err?.code === 1
-              ? 'Izin lokasi ditolak. Aktifkan izin GPS pada browser agar dapat menerima pesanan.'
+              ? 'Izin lokasi ditolak. Aktifkan izin GPS pada browser.'
               : 'GPS tidak aktif atau sinyal tidak ditemukan.',
           lat: null,
           lng: null,
@@ -194,7 +190,6 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
     );
   }, [fetchDashboard, pushDriverGps]);
 
-  // Continuous GPS watch when driver is ONLINE
   const isOnline = Boolean(data?.driver?.isOnline);
   useEffect(() => {
     if (!isOnline) {
@@ -328,169 +323,185 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
   const reviews = data?.reviews || [];
 
   return (
-    <div className="saas-shell" style={{ minHeight: '100vh', background: '#F1F5F9', paddingBottom: 40 }}>
-      {/* Top Bar */}
-      <div
+    <div style={{ minHeight: '100vh', background: '#F1F5F9', paddingBottom: 78 }}>
+      {/* Compact App Top Bar */}
+      <header
         style={{
           background: 'linear-gradient(135deg, #0C2F75 0%, #0B63F6 100%)',
           color: '#FFFFFF',
-          padding: '14px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          flexWrap: 'wrap',
+          padding: '12px 16px',
+          position: 'sticky',
+          top: 0,
+          zIndex: 30,
+          boxShadow: '0 4px 14px rgba(12, 47, 117, 0.2)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {driver?.avatarUrl ? (
+        <div style={{ maxWidth: 540, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             <img
-              src={driver.avatarUrl}
-              alt={driver.fullName}
-              style={{ width: 42, height: 42, borderRadius: '50%', objectFit: 'cover', border: '2px solid #FBBF24' }}
+              src={driver?.avatarUrl || '/logo-jaskar-driver.jpg'}
+              alt={driver?.fullName || 'Driver JASKAR'}
+              style={{ width: 40, height: 40, borderRadius: 12, objectFit: 'cover', border: '2px solid #FBBF24', flexShrink: 0 }}
             />
-          ) : (
-            <img
-              src="/logo-jaskar-driver.jpg"
-              alt="Logo Driver JASKAR"
-              style={{ width: 44, height: 44, borderRadius: 12, objectFit: 'cover', border: '2px solid #FBBF24', display: 'block' }}
-            />
-          )}
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#FDE68A', letterSpacing: 0.6 }}>
-              JASKAR DRIVER • MITRA PENGEMUDI
-            </div>
-            <div style={{ fontSize: 16, fontWeight: 800 }}>
-              {driver?.fullName || 'Memuat...'}
-            </div>
-            <div style={{ fontSize: 11.5, color: '#DBEAFE' }}>
-              {driver ? `${driver.vehicleType} ${driver.vehicleBrand} • ${driver.plateNumber || '-'}` : ''}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 14.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {driver?.fullName || 'JASKAR Driver'}
+              </div>
+              <div style={{ fontSize: 11, color: '#DBEAFE', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {driver ? `${driver.vehicleType} ${driver.vehicleBrand} • ${driver.plateNumber || '-'}` : 'Mitra Pengemudi'}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {typeof Notification !== 'undefined' && notifPerm !== 'granted' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            {typeof Notification !== 'undefined' && notifPerm !== 'granted' && (
+              <button
+                type="button"
+                title="Aktifkan Notifikasi"
+                aria-label="Aktifkan Notifikasi"
+                onClick={async () => {
+                  const res = await Notification.requestPermission();
+                  setNotifPerm(res);
+                }}
+                style={{
+                  width: 34, height: 34, borderRadius: 10, border: 'none',
+                  background: 'rgba(251, 191, 36, 0.22)', color: '#FDE68A',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                }}
+              >
+                <Bell size={16} />
+              </button>
+            )}
             <button
               type="button"
-              className="secondary-btn"
-              style={{ background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.35)', padding: '7px 10px', fontSize: 12 }}
-              onClick={async () => {
-                const res = await Notification.requestPermission();
-                setNotifPerm(res);
+              title="Website Utama"
+              aria-label="Website Utama"
+              onClick={onBackToSite}
+              style={{
+                width: 34, height: 34, borderRadius: 10, border: 'none',
+                background: 'rgba(255, 255, 255, 0.16)', color: '#FFFFFF',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
               }}
             >
-              <Bell size={14} />
-              <span>Aktifkan Notifikasi</span>
+              <Home size={16} />
             </button>
-          )}
-          <button
-            type="button"
-            className="secondary-btn"
-            style={{ background: 'rgba(255,255,255,0.15)', color: '#FFFFFF', border: 'none', padding: '7px 11px', fontSize: 12 }}
-            onClick={onBackToSite}
-          >
-            Website Utama
-          </button>
-          <button
-            type="button"
-            className="secondary-btn"
-            style={{ background: '#EF4444', color: '#FFFFFF', border: 'none', padding: '7px 11px', fontSize: 12 }}
-            onClick={onLogout}
-          >
-            <LogOut size={14} />
-            <span>Keluar</span>
-          </button>
+            <button
+              type="button"
+              title="Keluar"
+              aria-label="Keluar"
+              onClick={onLogout}
+              style={{
+                width: 34, height: 34, borderRadius: 10, border: 'none',
+                background: 'rgba(239, 68, 68, 0.9)', color: '#FFFFFF',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+              }}
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <div style={{ maxWidth: 920, margin: '0 auto', padding: '14px 12px' }}>
+      {/* Main Centered Mobile Container */}
+      <main style={{ maxWidth: 540, margin: '0 auto', padding: '12px 12px 24px' }}>
         {loading && !data ? (
-          <div className="booking-card" style={{ textAlign: 'center', padding: 32 }}>
+          <div className="booking-card" style={{ textAlign: 'center', padding: 36 }}>
             <Loader2 size={24} className="spin-icon" color="#0B63F6" />
-            <div style={{ marginTop: 8, fontSize: 13 }}>Memuat dashboard JASKAR Driver...</div>
+            <div style={{ marginTop: 8, fontSize: 13, color: '#475569' }}>Memuat dashboard driver...</div>
           </div>
         ) : (
           <>
-            {/* Status Controls & GPS Card */}
-            <div className="booking-card" style={{ marginBottom: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    disabled={busyId === 'toggle-online' || !driver?.isActive}
-                    onClick={handleToggleOnline}
-                    className={driver?.isOnline ? 'primary-btn' : 'secondary-btn'}
-                    style={{
-                      width: 'auto',
-                      padding: '9px 14px',
-                      background: driver?.isOnline ? '#16A34A' : '#E2E8F0',
-                      color: driver?.isOnline ? '#FFFFFF' : '#334155',
-                    }}
-                  >
-                    <Power size={15} />
-                    <span>{driver?.isOnline ? 'ONLINE (Aktif)' : 'OFFLINE'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={busyId === 'toggle-willing' || !driver?.isOnline || !driver?.isActive}
-                    onClick={handleToggleWilling}
-                    className="secondary-btn"
-                    style={{
-                      width: 'auto',
-                      padding: '9px 14px',
-                      background: driver?.isWilling ? '#EFF6FF' : '#F8FAFC',
-                      color: driver?.isWilling ? '#1D4ED8' : '#64748B',
-                      borderColor: driver?.isWilling ? '#3B82F6' : '#CBD5E1',
-                    }}
-                  >
-                    <CheckCircle2 size={15} />
-                    <span>{driver?.isWilling ? 'Bersedia Terima Order' : 'Tidak Bersedia'}</span>
-                  </button>
-                </div>
+            {/* Status & GPS Quick Card */}
+            <div className="booking-card" style={{ marginBottom: 12, padding: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <button
+                  type="button"
+                  disabled={busyId === 'toggle-online' || !driver?.isActive}
+                  onClick={handleToggleOnline}
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                    padding: '11px 10px', borderRadius: 12, border: 'none', fontWeight: 800, fontSize: 13,
+                    cursor: 'pointer',
+                    background: driver?.isOnline ? '#16A34A' : '#E2E8F0',
+                    color: driver?.isOnline ? '#FFFFFF' : '#334155',
+                  }}
+                >
+                  <Power size={15} />
+                  <span>{driver?.isOnline ? 'ONLINE' : 'OFFLINE'}</span>
+                </button>
 
                 <button
                   type="button"
-                  className="gps-link-btn"
-                  onClick={requestSingleGps}
+                  disabled={busyId === 'toggle-willing' || !driver?.isOnline || !driver?.isActive}
+                  onClick={handleToggleWilling}
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                    padding: '11px 10px', borderRadius: 12, fontWeight: 700, fontSize: 12.5,
+                    cursor: driver?.isOnline ? 'pointer' : 'not-allowed',
+                    border: driver?.isWilling ? '1.5px solid #0B63F6' : '1.5px solid #CBD5E1',
+                    background: driver?.isWilling ? '#EFF6FF' : '#F8FAFC',
+                    color: driver?.isWilling ? '#1D4ED8' : '#64748B',
+                  }}
                 >
-                  <Crosshair size={13} />
-                  <span>Perbarui GPS</span>
+                  <CheckCircle2 size={15} />
+                  <span>{driver?.isWilling ? 'Bersedia Order' : 'Tdk Bersedia'}</span>
                 </button>
               </div>
 
-              {/* GPS & Eligibility Status */}
-              <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid #E2E8F0', fontSize: 12, display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: gpsState.status === 'error' ? '#DC2626' : '#334155' }}>
-                  {gpsState.status === 'error' ? <AlertCircle size={14} color="#DC2626" /> : <MapPin size={14} color="#0B63F6" />}
-                  <span>
+              {/* Compact GPS & Readiness Row */}
+              <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ fontSize: 11.5, color: gpsState.status === 'error' ? '#DC2626' : '#475569', display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                  {gpsState.status === 'error' ? <AlertCircle size={14} color="#DC2626" style={{ flexShrink: 0 }} /> : <MapPin size={14} color="#0B63F6" style={{ flexShrink: 0 }} />}
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {gpsState.lat !== null
                       ? `GPS: ${gpsState.lat}, ${gpsState.lng}${gpsState.accuracy ? ` (±${Math.round(gpsState.accuracy)}m)` : ''}`
-                      : gpsState.message || 'GPS belum aktif — aktifkan ONLINE untuk melacak lokasi.'}
+                      : gpsState.message || 'Aktifkan ONLINE untuk GPS'}
                   </span>
                 </div>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: driver?.eligible ? '#15803D' : '#B45309' }}>
-                  {driver?.eligible ? '✅ Siap Menerima Penugasan' : `⚠️ ${driver?.ineligibleReason || 'Lengkapi syarat online'}`}
+                <button
+                  type="button"
+                  onClick={requestSingleGps}
+                  style={{
+                    border: '1px solid #CBD5E1', background: '#FFFFFF', borderRadius: 8,
+                    padding: '4px 8px', fontSize: 11, fontWeight: 700, color: '#0C2F75',
+                    display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer', flexShrink: 0,
+                  }}
+                >
+                  <Crosshair size={12} />
+                  <span>GPS</span>
+                </button>
+              </div>
+
+              {!driver?.eligible && (
+                <div style={{ marginTop: 8, fontSize: 11.5, fontWeight: 600, color: '#B45309', background: '#FEF3C7', padding: '6px 10px', borderRadius: 8 }}>
+                  ⚠️ {driver?.ineligibleReason}
                 </div>
+              )}
+            </div>
+
+            {/* Quick Summary Strip */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+              <div className="booking-card" style={{ padding: '10px 12px', marginBottom: 0 }}>
+                <div style={{ fontSize: 11, color: '#64748B', fontWeight: 600 }}>Pendapatan Hari Ini</div>
+                <div style={{ fontSize: 16, fontWeight: 900, color: '#0C2F75', marginTop: 2 }}>{formatRupiah(earnings.today)}</div>
+              </div>
+              <div className="booking-card" style={{ padding: '10px 12px', marginBottom: 0 }}>
+                <div style={{ fontSize: 11, color: '#64748B', fontWeight: 600 }}>Perjalanan Selesai</div>
+                <div style={{ fontSize: 16, fontWeight: 900, color: '#16A34A', marginTop: 2 }}>{earnings.completedCount} Trip</div>
               </div>
             </div>
 
-            {/* Incoming Order Offers (ShopeeFood Driver Style) */}
+            {/* Incoming Order Offers */}
             {pendingOffers.map((off) => (
               <div
                 key={off.assignmentId}
                 className="booking-card page-enter"
-                style={{
-                  border: '2px solid #0B63F6',
-                  background: '#EFF6FF',
-                  marginBottom: 12,
-                }}
+                style={{ border: '2px solid #0B63F6', background: '#EFF6FF', marginBottom: 12 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <span className="ticket-pill" style={{ marginBottom: 0, background: '#0B63F6', color: '#FFFFFF' }}>
                     <Bell size={13} />
-                    <span>PENAWARAN TUGAS • {off.ticketCode}</span>
+                    <span>ORDER MASUK • {off.ticketCode}</span>
                   </span>
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#1D4ED8' }}>
                     {off.distanceLabel} • ~{off.estimatedMinutes} mnt
@@ -507,24 +518,24 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
                     <strong>{off.customerName} ({off.customerWa})</strong>
                   </div>
                   <div className="summary-row">
-                    <span>Lokasi Jemput</span>
+                    <span>Jemput</span>
                     <strong>{off.pickupAddress}</strong>
                   </div>
                   {off.destination && (
                     <div className="summary-row">
-                      <span>Tujuan Pengantaran</span>
+                      <span>Tujuan</span>
                       <strong>{off.destination}</strong>
                     </div>
                   )}
                   <div className="summary-row">
-                    <span>Estimasi Tarif / Pendapatan</span>
+                    <span>Estimasi Tarif</span>
                     <strong style={{ color: '#15803D' }}>
                       {off.estimatedFare > 0 ? formatRupiah(off.estimatedFare) : 'Sesuai konfirmasi admin'}
                     </strong>
                   </div>
                   {(off.description || off.notes) && (
                     <div className="summary-row">
-                      <span>Catatan Pelanggan</span>
+                      <span>Catatan</span>
                       <strong>{[off.description, off.notes].filter(Boolean).join(' — ')}</strong>
                     </div>
                   )}
@@ -534,85 +545,55 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
                   type="text"
                   className="form-control"
                   style={{ marginBottom: 8, background: '#FFFFFF' }}
-                  placeholder="Alasan penolakan (opsional jika menolak)"
+                  placeholder="Alasan penolakan (opsional)"
                   value={rejectReasons[off.assignmentId] || ''}
-                  onChange={(e) =>
-                    setRejectReasons((r) => ({ ...r, [off.assignmentId]: e.target.value }))
-                  }
+                  onChange={(e) => setRejectReasons((r) => ({ ...r, [off.assignmentId]: e.target.value }))}
                 />
 
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <button
                     type="button"
                     disabled={busyId === `offer-${off.assignmentId}`}
                     className="primary-btn"
-                    style={{ flex: 1, background: '#16A34A' }}
+                    style={{ background: '#16A34A', padding: '11px 10px' }}
                     onClick={() => handleRespondOffer(off.assignmentId, 'accept')}
                   >
                     <CheckCircle2 size={16} />
-                    <span>TERIMA PESANAN</span>
+                    <span>TERIMA</span>
                   </button>
                   <button
                     type="button"
                     disabled={busyId === `offer-${off.assignmentId}`}
-                    className="secondary-btn"
-                    style={{ flex: 1, color: '#DC2626', borderColor: '#FCA5A5', background: '#FFFFFF' }}
                     onClick={() => handleRespondOffer(off.assignmentId, 'reject')}
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                      padding: '11px 10px', borderRadius: 12, border: '1.5px solid #FCA5A5',
+                      background: '#FFFFFF', color: '#DC2626', fontWeight: 800, fontSize: 13, cursor: 'pointer',
+                    }}
                   >
                     <XCircle size={16} />
-                    <span>TOLAK PESANAN</span>
+                    <span>TOLAK</span>
                   </button>
                 </div>
               </div>
             ))}
 
-            {/* Navigation Tabs */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-              {[
-                { id: 'tasks', label: 'Tugas Aktif', icon: Bike },
-                { id: 'history', label: 'Riwayat Perjalanan', icon: History },
-                { id: 'earnings', label: 'Pendapatan', icon: Wallet },
-                { id: 'profile', label: 'Ulasan & Profil', icon: User },
-              ].map((t) => {
-                const Icon = t.icon;
-                const active = tab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTab(t.id)}
-                    className={`saas-quick-chip ${active ? 'active' : ''}`}
-                    style={{
-                      background: active ? '#0C2F75' : '#FFFFFF',
-                      color: active ? '#FFFFFF' : '#334155',
-                      border: '1px solid #E2E8F0',
-                    }}
-                  >
-                    <Icon size={14} />
-                    <span>{t.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
             {/* TAB 1: ACTIVE TRIP */}
             {tab === 'tasks' && (
               <div className="booking-card">
                 <div className="booking-card-head">
-                  <Navigation size={17} color="#0C2F75" />
-                  <span>Pesanan Aktif Saat Ini</span>
+                  <Navigation size={16} color="#0C2F75" />
+                  <span>Pesanan Aktif</span>
                 </div>
 
                 {!activeOrder ? (
-                  <div style={{ textAlign: 'center', padding: '24px 12px', color: '#64748B', fontSize: 13 }}>
-                    Belum ada perjalanan aktif. Pastikan status <strong>ONLINE</strong> & <strong>Bersedia Terima Order</strong> agar Admin dapat menugaskan pesanan kepada Anda.
+                  <div style={{ textAlign: 'center', padding: '22px 10px', color: '#64748B', fontSize: 13 }}>
+                    Belum ada perjalanan aktif. Aktifkan <strong>ONLINE</strong> &amp; <strong>Bersedia Order</strong> untuk menerima tugas.
                   </div>
                 ) : (
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                      <span className="ticket-pill" style={{ marginBottom: 0 }}>
-                        {activeOrder.ticketCode}
-                      </span>
+                      <span className="ticket-pill" style={{ marginBottom: 0 }}>{activeOrder.ticketCode}</span>
                       <span className="duty-pill on">{activeOrder.status}</span>
                     </div>
 
@@ -623,10 +604,10 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
                       </div>
                       <div className="summary-row">
                         <span>Layanan</span>
-                        <strong>{activeOrder.serviceName} — {activeOrder.packageLabel}</strong>
+                        <strong>{activeOrder.serviceName}</strong>
                       </div>
                       <div className="summary-row">
-                        <span>Lokasi Penjemputan</span>
+                        <span>Jemput</span>
                         <strong>{activeOrder.formattedAddress || activeOrder.address}</strong>
                       </div>
                       {activeOrder.destination && (
@@ -643,14 +624,9 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
 
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
                       {activeOrder.pickupMapUrl && (
-                        <a
-                          href={activeOrder.pickupMapUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="gps-link-btn"
-                        >
+                        <a href={activeOrder.pickupMapUrl} target="_blank" rel="noopener noreferrer" className="gps-link-btn">
                           <ExternalLink size={13} />
-                          <span>Navigasi Google Maps</span>
+                          <span>Google Maps</span>
                         </a>
                       )}
                       <a
@@ -660,47 +636,44 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
                         className="gps-link-btn"
                       >
                         <MessageCircle size={13} />
-                        <span>Chat Pelanggan (WA)</span>
+                        <span>WhatsApp Pelanggan</span>
                       </a>
                     </div>
 
-                    {/* Trip Flow Buttons */}
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      {activeOrder.status === 'Driver Menuju Lokasi' && (
-                        <button
-                          type="button"
-                          disabled={busyId === `trip-${activeOrder.id}`}
-                          className="primary-btn"
-                          onClick={() => handleAdvanceTrip(activeOrder.id, 'Tiba di Lokasi Penjemputan')}
-                        >
-                          <MapPin size={16} />
-                          <span>Tiba di Lokasi Penjemputan</span>
-                        </button>
-                      )}
-                      {activeOrder.status === 'Tiba di Lokasi Penjemputan' && (
-                        <button
-                          type="button"
-                          disabled={busyId === `trip-${activeOrder.id}`}
-                          className="primary-btn"
-                          onClick={() => handleAdvanceTrip(activeOrder.id, 'Dalam Perjalanan')}
-                        >
-                          <Navigation size={16} />
-                          <span>Mulai Perjalanan (Antar ke Tujuan)</span>
-                        </button>
-                      )}
-                      {activeOrder.status === 'Dalam Perjalanan' && (
-                        <button
-                          type="button"
-                          disabled={busyId === `trip-${activeOrder.id}`}
-                          className="primary-btn"
-                          style={{ background: '#16A34A' }}
-                          onClick={() => handleAdvanceTrip(activeOrder.id, 'Selesai')}
-                        >
-                          <Award size={16} />
-                          <span>Selesaikan Pesanan</span>
-                        </button>
-                      )}
-                    </div>
+                    {activeOrder.status === 'Driver Menuju Lokasi' && (
+                      <button
+                        type="button"
+                        disabled={busyId === `trip-${activeOrder.id}`}
+                        className="primary-btn"
+                        onClick={() => handleAdvanceTrip(activeOrder.id, 'Tiba di Lokasi Penjemputan')}
+                      >
+                        <MapPin size={16} />
+                        <span>Tiba di Lokasi Penjemputan</span>
+                      </button>
+                    )}
+                    {activeOrder.status === 'Tiba di Lokasi Penjemputan' && (
+                      <button
+                        type="button"
+                        disabled={busyId === `trip-${activeOrder.id}`}
+                        className="primary-btn"
+                        onClick={() => handleAdvanceTrip(activeOrder.id, 'Dalam Perjalanan')}
+                      >
+                        <Navigation size={16} />
+                        <span>Mulai Perjalanan</span>
+                      </button>
+                    )}
+                    {activeOrder.status === 'Dalam Perjalanan' && (
+                      <button
+                        type="button"
+                        disabled={busyId === `trip-${activeOrder.id}`}
+                        className="primary-btn"
+                        style={{ background: '#16A34A' }}
+                        onClick={() => handleAdvanceTrip(activeOrder.id, 'Selesai')}
+                      >
+                        <Award size={16} />
+                        <span>Selesaikan Pesanan</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -710,7 +683,7 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
             {tab === 'history' && (
               <div className="booking-card">
                 <div className="booking-card-head">
-                  <History size={17} color="#0C2F75" />
+                  <History size={16} color="#0C2F75" />
                   <span>Riwayat Perjalanan ({tripHistory.length})</span>
                 </div>
                 {tripHistory.length === 0 ? (
@@ -740,25 +713,25 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
             {tab === 'earnings' && (
               <div className="booking-card">
                 <div className="booking-card-head">
-                  <Wallet size={17} color="#0C2F75" />
-                  <span>Rekap Pendapatan Driver</span>
+                  <Wallet size={16} color="#0C2F75" />
+                  <span>Rekap Pendapatan</span>
                 </div>
-                <div className="saas-kpi-grid" style={{ marginTop: 6 }}>
-                  <div className="saas-kpi-card">
-                    <div className="saas-kpi-label">Hari Ini</div>
-                    <div className="saas-kpi-val">{formatRupiah(earnings.today)}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div className="booking-summary-box">
+                    <div style={{ fontSize: 11, color: '#64748B' }}>Hari Ini</div>
+                    <div style={{ fontSize: 16, fontWeight: 900, color: '#0C2F75' }}>{formatRupiah(earnings.today)}</div>
                   </div>
-                  <div className="saas-kpi-card">
-                    <div className="saas-kpi-label">Minggu Ini</div>
-                    <div className="saas-kpi-val">{formatRupiah(earnings.week)}</div>
+                  <div className="booking-summary-box">
+                    <div style={{ fontSize: 11, color: '#64748B' }}>Minggu Ini</div>
+                    <div style={{ fontSize: 16, fontWeight: 900, color: '#0C2F75' }}>{formatRupiah(earnings.week)}</div>
                   </div>
-                  <div className="saas-kpi-card">
-                    <div className="saas-kpi-label">Total Pendapatan</div>
-                    <div className="saas-kpi-val">{formatRupiah(earnings.total)}</div>
+                  <div className="booking-summary-box">
+                    <div style={{ fontSize: 11, color: '#64748B' }}>Total Pendapatan</div>
+                    <div style={{ fontSize: 16, fontWeight: 900, color: '#16A34A' }}>{formatRupiah(earnings.total)}</div>
                   </div>
-                  <div className="saas-kpi-card">
-                    <div className="saas-kpi-label">Perjalanan Selesai</div>
-                    <div className="saas-kpi-val">{earnings.completedCount}</div>
+                  <div className="booking-summary-box">
+                    <div style={{ fontSize: 11, color: '#64748B' }}>Trip Selesai</div>
+                    <div style={{ fontSize: 16, fontWeight: 900, color: '#0F172A' }}>{earnings.completedCount}</div>
                   </div>
                 </div>
               </div>
@@ -769,88 +742,75 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
               <div style={{ display: 'grid', gap: 12 }}>
                 <form className="booking-card" onSubmit={handleSaveProfile}>
                   <div className="booking-card-head">
-                    <User size={17} color="#0C2F75" />
-                    <span>Profil & Identitas Kendaraan Driver</span>
+                    <User size={16} color="#0C2F75" />
+                    <span>Profil & Kendaraan</span>
                   </div>
 
-                  <div className="booking-two-col">
-                    <div className="form-group">
-                      <label className="form-label">Nama Lengkap</label>
+                  <div className="form-group">
+                    <label className="form-label">Nama Lengkap</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      value={profileForm.fullName}
+                      onChange={(e) => setProfileForm((p) => ({ ...p, fullName: e.target.value }))}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Nomor WhatsApp</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      value={profileForm.waNumber}
+                      onChange={(e) => setProfileForm((p) => ({ ...p, waNumber: e.target.value }))}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Kendaraan</label>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <select
+                        className="form-control"
+                        style={{ maxWidth: 105 }}
+                        value={profileForm.vehicleType}
+                        onChange={(e) => setProfileForm((p) => ({ ...p, vehicleType: e.target.value }))}
+                      >
+                        <option value="Motor">Motor</option>
+                        <option value="Mobil">Mobil</option>
+                      </select>
                       <input
                         type="text"
                         className="form-control"
-                        value={profileForm.fullName}
-                        onChange={(e) => setProfileForm((p) => ({ ...p, fullName: e.target.value }))}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Nomor WhatsApp</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        value={profileForm.waNumber}
-                        onChange={(e) => setProfileForm((p) => ({ ...p, waNumber: e.target.value }))}
+                        placeholder="Merek (Honda Beat)"
+                        value={profileForm.vehicleBrand}
+                        onChange={(e) => setProfileForm((p) => ({ ...p, vehicleBrand: e.target.value }))}
                       />
                     </div>
                   </div>
-
-                  <div className="booking-two-col">
-                    <div className="form-group">
-                      <label className="form-label">Jenis & Merek Kendaraan</label>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <select
-                          className="form-control"
-                          style={{ maxWidth: 120 }}
-                          value={profileForm.vehicleType}
-                          onChange={(e) => setProfileForm((p) => ({ ...p, vehicleType: e.target.value }))}
-                        >
-                          <option value="Motor">Motor</option>
-                          <option value="Mobil">Mobil</option>
-                        </select>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Contoh: Honda Beat"
-                          value={profileForm.vehicleBrand}
-                          onChange={(e) => setProfileForm((p) => ({ ...p, vehicleBrand: e.target.value }))}
-                        />
-                      </div>
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Plat Nomor</label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="D 1234 ABC"
-                        value={profileForm.plateNumber}
-                        onChange={(e) => setProfileForm((p) => ({ ...p, plateNumber: e.target.value.toUpperCase() }))}
-                      />
-                    </div>
+                  <div className="form-group">
+                    <label className="form-label">Plat Nomor</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="D 1234 ABC"
+                      value={profileForm.plateNumber}
+                      onChange={(e) => setProfileForm((p) => ({ ...p, plateNumber: e.target.value.toUpperCase() }))}
+                    />
                   </div>
 
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <button
                       type="button"
-                      className="secondary-btn"
-                      style={{ width: 'auto', padding: '8px 12px', fontSize: 12.5 }}
                       onClick={() => avatarInputRef.current?.click()}
+                      style={{
+                        border: '1px solid #CBD5E1', background: '#FFFFFF', borderRadius: 10,
+                        padding: '9px 12px', fontSize: 12.5, fontWeight: 700, color: '#334155',
+                        display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer',
+                      }}
                     >
                       <ImagePlus size={15} />
-                      <span>Upload Foto Profil</span>
+                      <span>Foto</span>
                     </button>
-                    <input
-                      ref={avatarInputRef}
-                      type="file"
-                      accept="image/*"
-                      style={{ display: 'none' }}
-                      onChange={handleAvatarUpload}
-                    />
-                    <button
-                      type="submit"
-                      disabled={busyId === 'save-profile'}
-                      className="primary-btn"
-                      style={{ width: 'auto', padding: '9px 16px' }}
-                    >
+                    <input ref={avatarInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarUpload} />
+                    <button type="submit" disabled={busyId === 'save-profile'} className="primary-btn" style={{ flex: 1 }}>
                       <CheckCircle2 size={15} />
                       <span>Simpan Profil</span>
                     </button>
@@ -859,8 +819,8 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
 
                 <div className="booking-card">
                   <div className="booking-card-head">
-                    <Star size={17} color="#F59E0B" />
-                    <span>Rating & Ulasan Pelanggan (Rata-rata: {driver?.ratingAvg || 0} ★)</span>
+                    <Star size={16} color="#F59E0B" />
+                    <span>Rating Pelanggan ({driver?.ratingAvg || 0} ★)</span>
                   </div>
                   {reviews.length === 0 ? (
                     <div style={{ color: '#64748B', fontSize: 13 }}>Belum ada ulasan dari pelanggan.</div>
@@ -882,8 +842,57 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
             )}
           </>
         )}
-      </div>
+      </main>
+
+      {/* Fixed Bottom Navigation Bar */}
+      <nav
+        aria-label="Navigasi JASKAR Driver"
+        style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          background: '#FFFFFF',
+          borderTop: '1px solid #E2E8F0',
+          zIndex: 40,
+          boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.06)',
+        }}
+      >
+        <div style={{ maxWidth: 540, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
+          {[
+            { id: 'tasks', label: 'Tugas', icon: Bike },
+            { id: 'history', label: 'Riwayat', icon: History },
+            { id: 'earnings', label: 'Pendapatan', icon: Wallet },
+            { id: 'profile', label: 'Profil', icon: User },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  padding: '9px 4px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 3,
+                  color: active ? '#0B63F6' : '#64748B',
+                  fontWeight: active ? 800 : 600,
+                  fontSize: 11,
+                  cursor: 'pointer',
+                }}
+              >
+                <Icon size={18} strokeWidth={active ? 2.4 : 2} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }
-
