@@ -350,9 +350,11 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
               style={{ width: 42, height: 42, borderRadius: '50%', objectFit: 'cover', border: '2px solid #FBBF24' }}
             />
           ) : (
-            <div style={{ background: '#FFFFFF', borderRadius: 12, padding: 6 }}>
-              <KarangTarunaLogo size={28} />
-            </div>
+            <img
+              src="/logo-jaskar-driver.jpg"
+              alt="Logo Driver JASKAR"
+              style={{ width: 44, height: 44, borderRadius: 12, objectFit: 'cover', border: '2px solid #FBBF24', display: 'block' }}
+            />
           )}
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#FDE68A', letterSpacing: 0.6 }}>
@@ -884,3 +886,4 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
     </div>
   );
 }
+

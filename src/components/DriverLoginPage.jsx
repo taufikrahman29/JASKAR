@@ -54,8 +54,12 @@ export default function DriverLoginPage({ onLoginSuccess, onBackToSite }) {
         </button>
 
         <div className="admin-login-brand">
-          <div className="admin-login-logo">
-            <KarangTarunaLogo size={32} />
+          <div className="admin-login-logo" style={{ padding: 0, overflow: 'hidden' }}>
+            <img
+              src="/logo-jaskar-driver.jpg"
+              alt="Logo Driver JASKAR"
+              style={{ width: 46, height: 46, objectFit: 'cover', display: 'block', borderRadius: 10 }}
+            />
           </div>
           <div>
             <div className="admin-login-eyebrow">PORTAL MITRA PENGEMUDI</div>
@@ -131,3 +135,4 @@ export default function DriverLoginPage({ onLoginSuccess, onBackToSite }) {
     </div>
   );
 }
+

@@ -29,10 +29,11 @@ export default function DriverSplash({ onDone }) {
           <span className="driver-splash-ring r1" />
           <span className="driver-splash-ring r2" />
           <div className="driver-splash-logo-box">
-            <KarangTarunaLogo size={54} />
-            <span className="driver-splash-bike-badge">
-              <Bike size={16} color="#0C2F75" strokeWidth={2.5} />
-            </span>
+            <img
+              src="/logo-jaskar-driver.jpg"
+              alt="Logo Driver JASKAR"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
           </div>
         </div>
 
@@ -47,3 +48,4 @@ export default function DriverSplash({ onDone }) {
     </div>
   );
 }
+

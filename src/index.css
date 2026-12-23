@@ -6838,8 +6838,8 @@ select {
 
 .driver-splash-logo-stage {
   position: relative;
-  width: 120px;
-  height: 120px;
+  width: 164px;
+  height: 164px;
   margin: 0 auto 20px;
   display: flex;
   align-items: center;
@@ -6861,10 +6861,11 @@ select {
 
 .driver-splash-logo-box {
   position: relative;
-  width: 86px;
-  height: 86px;
-  border-radius: 26px;
+  width: 132px;
+  height: 132px;
+  border-radius: 28px;
   background: #FFFFFF;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
