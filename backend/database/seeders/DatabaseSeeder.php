@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\ApplicationSetting;
 use App\Models\ChatMessage;
 use App\Models\ChatThread;
+use App\Models\Driver;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Service;
@@ -294,5 +295,41 @@ class DatabaseSeeder extends Seeder
         foreach ($defaultConfigs as $key => $val) {
             ApplicationSetting::firstOrCreate(['key' => $key], ['value' => $val]);
         }
+
+        // Seed official initial driver account (Drivercikancung1)
+        $drvUser = User::firstOrCreate(
+            ['username' => 'drivercikancung1'],
+            [
+                'legacy_id' => 'drv-cikancung1',
+                'name' => 'Driver Cikancung 1',
+                'display_name' => 'Driver Cikancung 1',
+                'email' => 'drivercikancung1@driver.jaskar.local',
+                'password' => Hash::make('Drivercikancung1'),
+                'role_id' => $roleModels['driver']->id ?? null,
+                'role' => 'driver',
+                'phone' => '6285199324870',
+                'wa_number' => '6285199324870',
+                'unit' => 'Motor',
+                'specialty' => 'Honda',
+                'village' => 'Kecamatan Cikancung',
+                'avatar_url' => '',
+                'status_avail' => 'offline',
+                'available' => true,
+            ]
+        );
+        Driver::firstOrCreate(
+            ['user_id' => $drvUser->id],
+            [
+                'full_name' => 'Driver Cikancung 1',
+                'wa_number' => '6285199324870',
+                'avatar_url' => '',
+                'vehicle_type' => 'Motor',
+                'vehicle_brand' => 'Honda',
+                'plate_number' => 'D 1001 JSK',
+                'is_active' => true,
+                'is_online' => false,
+                'is_willing' => false,
+            ]
+        );
     }
 }
