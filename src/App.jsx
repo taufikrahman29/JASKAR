@@ -26,6 +26,7 @@ import AdminLoginPage from './components/AdminLoginPage';
 import AdminPanel from './components/AdminPanel';
 import DriverLoginPage from './components/DriverLoginPage';
 import DriverDashboard from './components/DriverDashboard';
+import DriverSplash from './components/DriverSplash';
 import InboxTab from './components/InboxTab';
 import BantuanTab from './components/BantuanTab';
 import {
@@ -71,6 +72,7 @@ export default function App() {
       window.location.pathname === '/driver' ||
       window.location.hash === '#/driver'
   );
+  const [showDriverSplash, setShowDriverSplash] = useState(true);
   const [greeting, setGreeting] = useState(() => getTimeGreeting());
 
   useEffect(() => {
@@ -430,6 +432,9 @@ export default function App() {
     if (currentUser?.role === 'driver') {
       return (
         <>
+          {showDriverSplash && (
+            <DriverSplash onDone={() => setShowDriverSplash(false)} />
+          )}
           <DriverDashboard
             onBackToSite={exitDriverRoute}
             onLogout={async () => {
@@ -448,14 +453,19 @@ export default function App() {
       );
     }
     return (
-      <DriverLoginPage
-        onBackToSite={exitDriverRoute}
-        onLoginSuccess={(user) => {
-          setCurrentUser(user);
-          refreshAppData({ preserveUser: true });
-          triggerToast(`Selamat datang di JASKAR Driver, ${user.display_name}!`);
-        }}
-      />
+      <>
+        {showDriverSplash && (
+          <DriverSplash onDone={() => setShowDriverSplash(false)} />
+        )}
+        <DriverLoginPage
+          onBackToSite={exitDriverRoute}
+          onLoginSuccess={(user) => {
+            setCurrentUser(user);
+            refreshAppData({ preserveUser: true });
+            triggerToast(`Selamat datang di JASKAR Driver, ${user.display_name}!`);
+          }}
+        />
+      </>
     );
   }
 
