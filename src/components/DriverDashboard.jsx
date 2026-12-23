@@ -388,7 +388,7 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
               <span
                 style={{
                   position: 'absolute', right: 0, top: 0, width: 10, height: 10, borderRadius: '50%',
-                  background: isOnline ? '#16A34A' : '#EE4D2D', border: '2px solid #FFFFFF',
+                  background: isOnline ? '#16A34A' : '#0B63F6', border: '2px solid #FFFFFF',
                 }}
               />
             </div>
@@ -430,8 +430,8 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
                   padding: '8px 4px',
                   fontSize: 13.5,
                   fontWeight: active ? 700 : 500,
-                  color: active ? '#EE4D2D' : '#6B7280',
-                  borderBottom: active ? '2.5px solid #EE4D2D' : '2.5px solid transparent',
+                  color: active ? '#0B63F6' : '#6B7280',
+                  borderBottom: active ? '2.5px solid #0B63F6' : '2.5px solid transparent',
                   cursor: 'pointer',
                 }}
               >
@@ -446,7 +446,7 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
       <main style={{ flex: 1, paddingBottom: 76, position: 'relative' }}>
         {loading && !data ? (
           <div style={{ textAlign: 'center', padding: 48, color: '#6B7280', fontSize: 13 }}>
-            <Loader2 size={24} className="spin-icon" color="#EE4D2D" />
+            <Loader2 size={24} className="spin-icon" color="#0B63F6" />
             <div style={{ marginTop: 8 }}>Memuat JASKAR Driver...</div>
           </div>
         ) : activeTab === 'map' ? (
@@ -491,13 +491,13 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
               <div
                 key={off.assignmentId}
                 className="booking-card page-enter"
-                style={{ border: '2px solid #EE4D2D', background: '#FFF7ED', marginBottom: 12 }}
+                style={{ border: '2px solid #0B63F6', background: '#EFF6FF', marginBottom: 12 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <span style={{ background: '#EE4D2D', color: '#FFFFFF', padding: '4px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 800 }}>
+                  <span style={{ background: '#0B63F6', color: '#FFFFFF', padding: '4px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 800 }}>
                     ORDER MASUK • {off.ticketCode}
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#C2410C' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#0C2F75' }}>
                     {off.distanceLabel} • ~{off.estimatedMinutes} mnt
                   </span>
                 </div>
@@ -651,7 +651,7 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
             height: 46,
             borderRadius: 6,
             border: 'none',
-            background: isOnline ? '#16A34A' : '#EE4D2D',
+            background: isOnline ? '#16A34A' : '#0B63F6',
             color: '#FFFFFF',
             fontWeight: 700,
             fontSize: 15,
@@ -665,7 +665,7 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
           <span
             style={{
               position: 'absolute', left: 5, top: 5, bottom: 5, width: 38, borderRadius: 4,
-              background: '#FFFFFF', color: isOnline ? '#16A34A' : '#EE4D2D',
+              background: '#FFFFFF', color: isOnline ? '#16A34A' : '#0B63F6',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}
           >
