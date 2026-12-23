@@ -341,6 +341,18 @@ class JaskarHelper
             'completedTrips' => $completedCount,
             'totalEarnings' => $totalEarnings,
             'ratingAvg' => $ratingAvg,
+            'faceVerification' => [
+                'driverId' => $driver->id,
+                'verificationStatus' => $driver->verification_status ?: 'pending',
+                'verificationSessionId' => $driver->verification_session_id,
+                'verificationTimestamp' => $driver->verification_timestamp?->toIso8601String(),
+                'acceptedOrdersCount' => (int) ($driver->accepted_orders_count ?? 0),
+                'verificationLimit' => (int) ($driver->verification_limit ?: 3),
+                'remainingOrders' => (int) ($driver->remaining_orders ?? 0),
+                'lastVerificationAt' => $driver->last_verification_at?->toIso8601String(),
+                'nextVerificationRequired' => (bool) ($driver->next_verification_required ?? true),
+                'biometricConsent' => (bool) ($driver->biometric_consent ?? false),
+            ],
         ];
     }
 

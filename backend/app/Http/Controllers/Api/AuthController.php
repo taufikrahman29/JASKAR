@@ -28,6 +28,28 @@ class AuthController extends Controller
         }
 
         $token = $user->createToken('jaskar-auth-token')->plainTextToken;
+
+        // Special condition: require face re-verification if driver logs in from a new device
+        if ($user->role === 'driver') {
+            $fp = substr(trim((string) ($request->input('deviceFingerprint') ?: $request->header('X-Device-Fingerprint', ''))), 0, 128);
+            $drv = $user->driverProfile;
+            if ($drv && $fp !== '' && $drv->last_device_fingerprint && $drv->last_device_fingerprint !== $fp) {
+                $drv->update([
+                    'verification_status' => 'pending',
+                    'remaining_orders' => 0,
+                    'next_verification_required' => true,
+                ]);
+                JaskarHelper::logActivity(
+                    $user->legacy_id ?: (string) $user->id,
+                    $user->display_name,
+                    'DETEKSI_PERANGKAT_BARU',
+                    '',
+                    'Driver login dari perangkat baru — verifikasi wajah ulang diwajibkan.',
+                    $request->ip()
+                );
+            }
+        }
+
         JaskarHelper::logActivity(
             $user->legacy_id ?: (string) $user->id,
             $user->display_name,

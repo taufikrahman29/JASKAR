@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\DriverAssignment;
+use App\Models\DriverFaceVerification;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Role;
@@ -150,11 +151,17 @@ class AdminDriverController extends Controller
             }
         }
         if ($request->has('isActive')) {
+            $wasActive = (bool) $driver->is_active;
             $active = (bool) $request->input('isActive');
             $driver->is_active = $active;
             if (!$active) {
                 $driver->is_online = false;
                 $driver->is_willing = false;
+            } elseif (!$wasActive && $active) {
+                // Special condition: require face re-verification after account reactivation
+                $driver->verification_status = 'pending';
+                $driver->remaining_orders = 0;
+                $driver->next_verification_required = true;
             }
             if ($driver->user) {
                 $driver->user->available = $active;
@@ -168,6 +175,68 @@ class AdminDriverController extends Controller
         if ($driver->user) {
             $driver->user->save();
         }
+
+        return response()->json(['ok' => true, 'driver' => JaskarHelper::hydrateDriver($driver)]);
+    }
+
+    public function resetVerification(Request $request, int $id)
+    {
+        $driver = Driver::find($id);
+        if (!$driver) {
+            return response()->json(['error' => 'Driver tidak ditemukan.'], 404);
+        }
+
+        $driver->update([
+            'verification_status' => 'pending',
+            'accepted_orders_count' => 0,
+            'remaining_orders' => 0,
+            'next_verification_required' => true,
+        ]);
+
+        DriverFaceVerification::create([
+            'driver_id' => $driver->id,
+            'session_id' => 'fv-rst-' . Str::random(12),
+            'status' => 'reset',
+            'ip_address' => $request->ip(),
+            'verified_by_admin_id' => $request->user()->id,
+            'notes' => trim((string) $request->input('reason', 'Reset keamanan akun oleh Admin.')),
+            'verified_at' => now(),
+        ]);
+
+        return response()->json(['ok' => true, 'driver' => JaskarHelper::hydrateDriver($driver)]);
+    }
+
+    public function manualVerify(Request $request, int $id)
+    {
+        $driver = Driver::find($id);
+        if (!$driver) {
+            return response()->json(['error' => 'Driver tidak ditemukan.'], 404);
+        }
+
+        $sessionId = 'fv-adm-' . Str::random(12);
+        $driver->update([
+            'verification_status' => 'verified',
+            'verification_session_id' => $sessionId,
+            'verification_timestamp' => now(),
+            'last_verification_at' => now(),
+            'accepted_orders_count' => 0,
+            'verification_limit' => 3,
+            'remaining_orders' => 3,
+            'next_verification_required' => false,
+            'biometric_consent' => true,
+        ]);
+
+        DriverFaceVerification::create([
+            'driver_id' => $driver->id,
+            'session_id' => $sessionId,
+            'status' => 'admin_override',
+            'liveness_score' => 1.0,
+            'match_score' => 1.0,
+            'ip_address' => $request->ip(),
+            'verified_by_admin_id' => $request->user()->id,
+            'notes' => trim((string) $request->input('notes', 'Verifikasi alternatif oleh Admin.')),
+            'verified_at' => now(),
+        ]);
 
         return response()->json(['ok' => true, 'driver' => JaskarHelper::hydrateDriver($driver)]);
     }
@@ -343,3 +412,4 @@ class AdminDriverController extends Controller
         return response()->json($result, 201);
     }
 }
+

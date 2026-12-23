@@ -89,6 +89,7 @@ Route::middleware(['auth:sanctum', 'role:driver'])->prefix('driver')->group(func
     Route::post('/location', [DriverController::class, 'updateLocation']);
     Route::patch('/profile', [DriverController::class, 'updateProfile']);
     Route::post('/assignments/{assignmentId}/respond', [DriverController::class, 'respondAssignment']);
+    Route::post('/face-verify', [DriverController::class, 'faceVerify']);
     Route::patch('/orders/{orderId}/trip-status', [DriverController::class, 'updateTripStatus']);
 });
 
@@ -128,6 +129,8 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     Route::get('/drivers', [AdminDriverController::class, 'index']);
     Route::post('/drivers', [AdminDriverController::class, 'store']);
     Route::patch('/drivers/{id}', [AdminDriverController::class, 'update']);
+    Route::post('/drivers/{id}/reset-verification', [AdminDriverController::class, 'resetVerification']);
+    Route::post('/drivers/{id}/manual-verify', [AdminDriverController::class, 'manualVerify']);
     Route::get('/drivers/{id}/history', [AdminDriverController::class, 'history']);
     Route::get('/orders/{orderId}/driver-candidates', [AdminDriverController::class, 'candidates']);
     Route::post('/orders/{orderId}/assign-driver', [AdminDriverController::class, 'assignDriver']);

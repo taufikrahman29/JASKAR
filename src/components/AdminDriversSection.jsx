@@ -13,7 +13,9 @@ import {
   Plus,
   Power,
   RefreshCw,
+  RotateCcw,
   Send,
+  ShieldCheck,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -348,6 +350,32 @@ export default function AdminDriversSection({ onToast }) {
     }
   };
 
+  const handleResetFaceVerify = async (d) => {
+    setBusyId(`rst-${d.id}`);
+    try {
+      await api.resetDriverVerification(d.id, 'Reset verifikasi wajah oleh Admin.');
+      onToast?.(`Verifikasi wajah ${d.fullName} direset. Driver wajib verifikasi ulang.`);
+      await loadDrivers(true);
+    } catch (err) {
+      onToast?.(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleManualFaceVerify = async (d) => {
+    setBusyId(`man-${d.id}`);
+    try {
+      await api.manualVerifyDriver(d.id, 'Verifikasi alternatif oleh Admin.');
+      onToast?.(`Verifikasi manual ${d.fullName} berhasil (Kuota 3 pesanan aktif).`);
+      await loadDrivers(true);
+    } catch (err) {
+      onToast?.(err.message);
+    } finally {
+      setBusyId('');
+    }
+  };
+
   const handleOpenHistory = async (d) => {
     try {
       const items = await api.getAdminDriverHistory(d.id);
@@ -523,6 +551,11 @@ export default function AdminDriversSection({ onToast }) {
                     Trip Selesai: {d.completedTrips} • Pendapatan: {formatRupiah(d.totalEarnings)} •{' '}
                     {d.latestLocation ? `GPS: ${d.latestLocation.latitude}, ${d.latestLocation.longitude}` : 'GPS belum ada'}
                   </div>
+                  {d.faceVerification && (
+                    <div style={{ fontSize: 11.5, marginTop: 3, color: d.faceVerification.nextVerificationRequired ? '#B45309' : '#15803D', fontWeight: 700 }}>
+                      Keamanan 1:3: {d.faceVerification.acceptedOrdersCount}/{d.faceVerification.verificationLimit} ({d.faceVerification.nextVerificationRequired ? 'Perlu Verifikasi Wajah' : `Sisa ${d.faceVerification.remainingOrders} order`})
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -561,6 +594,22 @@ export default function AdminDriversSection({ onToast }) {
                   </button>
                   <button type="button" className="tbl-manage-btn" onClick={() => handleOpenHistory(d)}>
                     <History size={13} /> Riwayat
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === `rst-${d.id}`}
+                    className="tbl-manage-btn"
+                    onClick={() => handleResetFaceVerify(d)}
+                  >
+                    <RotateCcw size={13} /> Reset Wajah
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === `man-${d.id}`}
+                    className="tbl-manage-btn"
+                    onClick={() => handleManualFaceVerify(d)}
+                  >
+                    <ShieldCheck size={13} /> Verifikasi Manual
                   </button>
                 </div>
               </div>
@@ -607,3 +656,4 @@ export default function AdminDriversSection({ onToast }) {
     </div>
   );
 }
+

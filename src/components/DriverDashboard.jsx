@@ -17,6 +17,8 @@ import {
   MessageCircle,
   Navigation,
   RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
   Star,
   User,
   Wallet,
@@ -25,6 +27,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { compressImageFile } from '../utils/imageCompress';
+import DriverFaceVerifyModal from './DriverFaceVerifyModal';
 
 const formatRupiah = (n) => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
 
@@ -54,6 +57,8 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
   const [activeTab, setActiveTab] = useState('orders'); // orders | map
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [subModal, setSubModal] = useState(null); // null | 'history' | 'earnings' | 'profile' | 'reviews'
+  const [showFaceModal, setShowFaceModal] = useState(false);
+  const [officialWa, setOfficialWa] = useState('6285199324870');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -151,6 +156,9 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
+    api.getPublicConfig().then((cfg) => {
+      if (cfg?.officialAdminWa) setOfficialWa(cfg.officialAdminWa);
+    }).catch(() => {});
   }, []);
 
   const pushDriverGps = useCallback(async (lat, lng, accuracy) => {
@@ -306,12 +314,19 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
   };
 
   const handleRespondOffer = async (assignmentId, action) => {
+    if (action === 'accept' && data?.driver?.faceVerification?.nextVerificationRequired) {
+      setShowFaceModal(true);
+      return;
+    }
     setBusyId(`offer-${assignmentId}`);
     try {
       await api.respondDriverAssignment(assignmentId, action, rejectReasons[assignmentId] || '');
       onToast?.(action === 'accept' ? 'Pesanan diterima! Menuju lokasi jemput.' : 'Pesanan ditolak.');
       await fetchDashboard(true);
     } catch (err) {
+      if (String(err.message || '').toLowerCase().includes('verifikasi wajah')) {
+        setShowFaceModal(true);
+      }
       onToast?.(err.message);
     } finally {
       setBusyId('');
@@ -486,6 +501,79 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
         ) : (
           /* TAB 2: DAFTAR PESANAN */
           <div style={{ padding: '14px 14px 20px' }}>
+            {/* STATUS KEAMANAN DRIVER (1:3 Face Verification Quota Card) */}
+            {driver?.faceVerification && (() => {
+              const fv = driver.faceVerification;
+              const limit = fv.verificationLimit || 3;
+              const used = fv.acceptedOrdersCount || 0;
+              const rem = fv.remainingOrders ?? 0;
+              const needVerify = fv.nextVerificationRequired || rem <= 0;
+              return (
+                <div className="booking-card" style={{ padding: 14, marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 800, color: '#0C2F75', letterSpacing: 0.4 }}>
+                      STATUS KEAMANAN DRIVER
+                    </span>
+                    <span
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 4,
+                        padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 700,
+                        background: needVerify ? '#FEF3C7' : '#DCFCE7',
+                        color: needVerify ? '#B45309' : '#15803D',
+                      }}
+                    >
+                      {needVerify ? <ShieldAlert size={12} /> : <ShieldCheck size={12} />}
+                      <span>{needVerify ? 'Perlu Verifikasi Wajah' : 'Identitas terverifikasi'}</span>
+                    </span>
+                  </div>
+
+                  <div style={{ border: '1px solid #E2E8F0', borderRadius: 12, padding: 12, background: '#F8FAFC' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <strong style={{ fontSize: 13, color: '#0F172A' }}>Kuota pesanan</strong>
+                      <span style={{ fontSize: 18, fontWeight: 900, fontVariantNumeric: 'tabular-nums', color: needVerify ? '#DC2626' : '#16A34A' }}>
+                        {used}/{limit}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                      {Array.from({ length: limit }).map((_, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            flex: 1,
+                            height: 9,
+                            borderRadius: 999,
+                            background: i < used ? '#16A34A' : '#E2E8F0',
+                            transition: 'background 0.25s ease',
+                          }}
+                        />
+                      ))}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 11.5, color: '#64748B' }}>
+                        {needVerify
+                          ? 'Kuota habis. Verifikasi wajah sebelum menerima pesanan berikutnya.'
+                          : `${rem} pesanan lagi sebelum verifikasi wajah berikutnya.`}
+                      </span>
+                      {needVerify && (
+                        <button
+                          type="button"
+                          onClick={() => setShowFaceModal(true)}
+                          style={{
+                            border: 'none', background: '#0B63F6', color: '#FFFFFF',
+                            padding: '5px 10px', borderRadius: 8, fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+                          }}
+                        >
+                          Verifikasi Sekarang
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Incoming Order Offers */}
             {pendingOffers.map((off) => (
               <div
@@ -645,7 +733,13 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
         <button
           type="button"
           disabled={busyId === 'toggle-work' || !driver?.isActive}
-          onClick={handleToggleWork}
+          onClick={() => {
+            if (!isOnline && driver?.faceVerification?.nextVerificationRequired) {
+              setShowFaceModal(true);
+              return;
+            }
+            handleToggleWork();
+          }}
           style={{
             width: '100%',
             height: 46,
@@ -894,6 +988,20 @@ export default function DriverDashboard({ onLogout, onBackToSite, onToast }) {
             )}
           </div>
         </div>
+      )}
+
+      {/* Face Verification 1:3 Modal */}
+      {showFaceModal && (
+        <DriverFaceVerifyModal
+          driver={driver}
+          officialWa={officialWa}
+          onClose={() => setShowFaceModal(false)}
+          onToast={onToast}
+          onVerified={async () => {
+            setShowFaceModal(false);
+            await fetchDashboard(true);
+          }}
+        />
       )}
     </div>
   );

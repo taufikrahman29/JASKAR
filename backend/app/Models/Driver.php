@@ -19,6 +19,17 @@ class Driver extends Model
         'is_willing',
         'current_order_id',
         'last_seen_at',
+        'verification_status',
+        'verification_session_id',
+        'verification_timestamp',
+        'accepted_orders_count',
+        'verification_limit',
+        'remaining_orders',
+        'last_verification_at',
+        'next_verification_required',
+        'last_device_fingerprint',
+        'face_reference_hash',
+        'biometric_consent',
     ];
 
     protected function casts(): array
@@ -28,6 +39,13 @@ class Driver extends Model
             'is_online' => 'boolean',
             'is_willing' => 'boolean',
             'last_seen_at' => 'datetime',
+            'verification_timestamp' => 'datetime',
+            'last_verification_at' => 'datetime',
+            'accepted_orders_count' => 'integer',
+            'verification_limit' => 'integer',
+            'remaining_orders' => 'integer',
+            'next_verification_required' => 'boolean',
+            'biometric_consent' => 'boolean',
         ];
     }
 
@@ -55,4 +73,10 @@ class Driver extends Model
     {
         return $this->belongsTo(Order::class, 'current_order_id');
     }
+
+    public function faceVerifications()
+    {
+        return $this->hasMany(DriverFaceVerification::class)->orderByDesc('id');
+    }
 }
+

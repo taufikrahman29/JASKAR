@@ -1,5 +1,19 @@
 const TOKEN_KEY = 'jaskar_auth_token_v1';
+const DEVICE_FP_KEY = 'jaskar_device_fp_v1';
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+export function getDeviceFingerprint() {
+  try {
+    let fp = localStorage.getItem(DEVICE_FP_KEY);
+    if (!fp) {
+      fp = `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(DEVICE_FP_KEY, fp);
+    }
+    return fp;
+  } catch {
+    return 'dev-browser';
+  }
+}
 
 function buildUrl(path) {
   return `${API_BASE}${path}`;
@@ -33,6 +47,7 @@ async function request(path, options = {}) {
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
+      'X-Device-Fingerprint': getDeviceFingerprint(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
@@ -308,6 +323,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ action, reason }),
     }),
+  verifyDriverFace: (payload) =>
+    request('/api/driver/face-verify', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, deviceFingerprint: getDeviceFingerprint() }),
+    }),
   updateDriverTripStatus: (orderId, status) =>
     request(`/api/driver/orders/${orderId}/trip-status`, {
       method: 'PATCH',
@@ -325,6 +345,16 @@ export const api = {
     request(`/api/admin/drivers/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }),
+  resetDriverVerification: (id, reason = '') =>
+    request(`/api/admin/drivers/${id}/reset-verification`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  manualVerifyDriver: (id, notes = '') =>
+    request(`/api/admin/drivers/${id}/manual-verify`, {
+      method: 'POST',
+      body: JSON.stringify({ notes }),
     }),
   getAdminDriverHistory: (id) => request(`/api/admin/drivers/${id}/history`),
   getOrderDriverCandidates: (orderId) =>

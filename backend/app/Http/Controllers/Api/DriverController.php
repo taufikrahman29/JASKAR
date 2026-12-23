@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\DriverAssignment;
+use App\Models\DriverFaceVerification;
 use App\Models\DriverLocation;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Review;
 use App\Support\JaskarHelper;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class DriverController extends Controller
 {
@@ -296,7 +299,19 @@ class DriverController extends Controller
                 return ['ok' => true, 'status' => 'rejected', 'order' => JaskarHelper::hydrateOrder($order)];
             }
 
-            // ACCEPT: verify strict driver eligibility & order lock
+            // ACCEPT: verify strict driver eligibility, 1:3 face verification quota & order lock
+            if (
+                $lockedDriver->next_verification_required ||
+                $lockedDriver->verification_status !== 'verified' ||
+                (int) $lockedDriver->remaining_orders <= 0
+            ) {
+                return [
+                    'error' => 'Verifikasi wajah diperlukan sebelum menerima pesanan berikutnya.',
+                    'codeName' => 'FACE_VERIFICATION_REQUIRED',
+                    'code' => 403,
+                ];
+            }
+
             $hasGps = $lockedDriver->latestLocation()->exists();
             if (!$lockedDriver->is_active || !$lockedDriver->is_online || !$lockedDriver->is_willing || !$hasGps) {
                 return ['error' => 'Syarat penerimaan tugas belum terpenuhi (akun aktif, online, bersedia, dan GPS aktif).', 'code' => 422];
@@ -315,7 +330,18 @@ class DriverController extends Controller
                 ->where('status', 'pending')
                 ->update(['status' => 'cancelled']);
 
-            $lockedDriver->update(['current_order_id' => $order->id]);
+            $limit = max(1, (int) ($lockedDriver->verification_limit ?: 3));
+            $newCount = ((int) $lockedDriver->accepted_orders_count) + 1;
+            $remaining = max(0, $limit - $newCount);
+            $exhausted = $remaining === 0;
+
+            $lockedDriver->update([
+                'current_order_id' => $order->id,
+                'accepted_orders_count' => $newCount,
+                'remaining_orders' => $remaining,
+                'next_verification_required' => $exhausted,
+                'verification_status' => $exhausted ? 'expired' : 'verified',
+            ]);
             $order->update([
                 'assigned_driver_id' => $lockedDriver->id,
                 'driver_status' => 'Driver Menuju Lokasi',
@@ -344,9 +370,91 @@ class DriverController extends Controller
         });
 
         if (isset($result['error'])) {
-            return response()->json(['error' => $result['error']], $result['code']);
+            return response()->json([
+                'error' => $result['error'],
+                'code' => $result['codeName'] ?? null,
+            ], $result['code']);
         }
         return response()->json($result);
+    }
+
+    public function faceVerify(Request $request)
+    {
+        $driver = $this->resolveDriver($request);
+        if (!$driver->is_active) {
+            return response()->json(['error' => 'Akun driver dinonaktifkan oleh Admin.'], 403);
+        }
+
+        $consent = (bool) $request->input('consentAccepted', false);
+        if (!$consent) {
+            return response()->json(['error' => 'Persetujuan verifikasi biometrik wajib dicentang.'], 422);
+        }
+
+        $livenessScore = (float) $request->input('livenessScore', 0);
+        $matchScore = (float) $request->input('matchScore', 0);
+        $challenges = $request->input('challenges', []);
+        $frameSignature = trim((string) $request->input('frameSignature', ''));
+        $deviceFp = substr(trim((string) ($request->input('deviceFingerprint') ?: $request->header('X-Device-Fingerprint', ''))), 0, 128);
+
+        if (!is_array($challenges) || count($challenges) < 2 || $frameSignature === '') {
+            return response()->json(['error' => 'Pemeriksaan liveness detection dan wajah belum lengkap.'], 422);
+        }
+        if ($livenessScore < 0.65 || $matchScore < 0.65) {
+            DriverFaceVerification::create([
+                'driver_id' => $driver->id,
+                'session_id' => 'fv-fail-' . Str::random(12),
+                'status' => 'failed',
+                'liveness_score' => round($livenessScore, 2),
+                'match_score' => round($matchScore, 2),
+                'liveness_challenges' => $challenges,
+                'device_fingerprint' => $deviceFp,
+                'ip_address' => $request->ip(),
+                'notes' => 'Skor liveness atau pencocokan wajah di bawah ambang batas.',
+                'verified_at' => now(),
+            ]);
+            return response()->json(['error' => 'Verifikasi wajah gagal (liveness/pencocokan rendah). Silakan coba ulangi di tempat terang.'], 422);
+        }
+
+        $updatedDriver = DB::transaction(function () use ($driver, $livenessScore, $matchScore, $challenges, $frameSignature, $deviceFp, $request) {
+            $locked = Driver::where('id', $driver->id)->lockForUpdate()->first();
+            $sessionId = 'fv-' . Str::random(16);
+            $encryptedHash = $locked->face_reference_hash ?: Crypt::encryptString(hash('sha256', $frameSignature));
+
+            $locked->update([
+                'verification_status' => 'verified',
+                'verification_session_id' => $sessionId,
+                'verification_timestamp' => now(),
+                'last_verification_at' => now(),
+                'accepted_orders_count' => 0,
+                'verification_limit' => 3,
+                'remaining_orders' => 3,
+                'next_verification_required' => false,
+                'last_device_fingerprint' => $deviceFp ?: $locked->last_device_fingerprint,
+                'face_reference_hash' => $encryptedHash,
+                'biometric_consent' => true,
+            ]);
+
+            DriverFaceVerification::create([
+                'driver_id' => $locked->id,
+                'session_id' => $sessionId,
+                'status' => 'verified',
+                'liveness_score' => round($livenessScore, 2),
+                'match_score' => round($matchScore, 2),
+                'liveness_challenges' => $challenges,
+                'device_fingerprint' => $deviceFp,
+                'ip_address' => $request->ip(),
+                'notes' => 'Verifikasi wajah 1:3 berhasil.',
+                'verified_at' => now(),
+            ]);
+
+            return $locked;
+        });
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Verifikasi wajah berhasil! Kuota 3 pesanan aktif.',
+            'driver' => JaskarHelper::hydrateDriver($updatedDriver),
+        ]);
     }
 
     public function updateTripStatus(Request $request, int $orderId)
@@ -423,8 +531,91 @@ class DriverController extends Controller
         });
 
         if (isset($result['error'])) {
-            return response()->json(['error' => $result['error']], $result['code']);
+            return response()->json([
+                'error' => $result['error'],
+                'code' => $result['codeName'] ?? null,
+            ], $result['code']);
         }
         return response()->json($result);
     }
+
+    public function faceVerify(Request $request)
+    {
+        $driver = $this->resolveDriver($request);
+        if (!$driver->is_active) {
+            return response()->json(['error' => 'Akun driver dinonaktifkan oleh Admin.'], 403);
+        }
+
+        $consent = (bool) $request->input('consentAccepted', false);
+        if (!$consent) {
+            return response()->json(['error' => 'Persetujuan verifikasi biometrik wajib dicentang.'], 422);
+        }
+
+        $livenessScore = (float) $request->input('livenessScore', 0);
+        $matchScore = (float) $request->input('matchScore', 0);
+        $challenges = $request->input('challenges', []);
+        $frameSignature = trim((string) $request->input('frameSignature', ''));
+        $deviceFp = substr(trim((string) ($request->input('deviceFingerprint') ?: $request->header('X-Device-Fingerprint', ''))), 0, 128);
+
+        if (!is_array($challenges) || count($challenges) < 2 || $frameSignature === '') {
+            return response()->json(['error' => 'Pemeriksaan liveness detection dan wajah belum lengkap.'], 422);
+        }
+        if ($livenessScore < 0.65 || $matchScore < 0.65) {
+            DriverFaceVerification::create([
+                'driver_id' => $driver->id,
+                'session_id' => 'fv-fail-' . Str::random(12),
+                'status' => 'failed',
+                'liveness_score' => round($livenessScore, 2),
+                'match_score' => round($matchScore, 2),
+                'liveness_challenges' => $challenges,
+                'device_fingerprint' => $deviceFp,
+                'ip_address' => $request->ip(),
+                'notes' => 'Skor liveness atau pencocokan wajah di bawah ambang batas.',
+                'verified_at' => now(),
+            ]);
+            return response()->json(['error' => 'Verifikasi wajah gagal (liveness/pencocokan rendah). Silakan coba ulangi di tempat terang.'], 422);
+        }
+
+        $updatedDriver = DB::transaction(function () use ($driver, $livenessScore, $matchScore, $challenges, $frameSignature, $deviceFp, $request) {
+            $locked = Driver::where('id', $driver->id)->lockForUpdate()->first();
+            $sessionId = 'fv-' . Str::random(16);
+            $encryptedHash = $locked->face_reference_hash ?: Crypt::encryptString(hash('sha256', $frameSignature));
+
+            $locked->update([
+                'verification_status' => 'verified',
+                'verification_session_id' => $sessionId,
+                'verification_timestamp' => now(),
+                'last_verification_at' => now(),
+                'accepted_orders_count' => 0,
+                'verification_limit' => 3,
+                'remaining_orders' => 3,
+                'next_verification_required' => false,
+                'last_device_fingerprint' => $deviceFp ?: $locked->last_device_fingerprint,
+                'face_reference_hash' => $encryptedHash,
+                'biometric_consent' => true,
+            ]);
+
+            DriverFaceVerification::create([
+                'driver_id' => $locked->id,
+                'session_id' => $sessionId,
+                'status' => 'verified',
+                'liveness_score' => round($livenessScore, 2),
+                'match_score' => round($matchScore, 2),
+                'liveness_challenges' => $challenges,
+                'device_fingerprint' => $deviceFp,
+                'ip_address' => $request->ip(),
+                'notes' => 'Verifikasi wajah 1:3 berhasil.',
+                'verified_at' => now(),
+            ]);
+
+            return $locked;
+        });
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Verifikasi wajah berhasil! Kuota 3 pesanan aktif.',
+            'driver' => JaskarHelper::hydrateDriver($updatedDriver),
+        ]);
+    }
 }
+
