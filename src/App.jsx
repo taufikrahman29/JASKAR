@@ -24,6 +24,8 @@ import TrackingSection from './components/TrackingSection';
 import OrderDetailModal from './components/OrderDetailModal';
 import AdminLoginPage from './components/AdminLoginPage';
 import AdminPanel from './components/AdminPanel';
+import DriverLoginPage from './components/DriverLoginPage';
+import DriverDashboard from './components/DriverDashboard';
 import InboxTab from './components/InboxTab';
 import BantuanTab from './components/BantuanTab';
 import {
@@ -63,6 +65,11 @@ export default function App() {
     () =>
       window.location.pathname === '/admin' ||
       window.location.hash === '#/admin'
+  );
+  const [isDriverRoute, setIsDriverRoute] = useState(
+    () =>
+      window.location.pathname === '/driver' ||
+      window.location.hash === '#/driver'
   );
   const [greeting, setGreeting] = useState(() => getTimeGreeting());
 
@@ -411,6 +418,46 @@ export default function App() {
   const isDefaultName = profile.name === 'Warga Kecamatan Cikancung!';
   const hasActiveFilter =
     selectedCategory !== 'Semua Layanan' || sortBy !== 'populer';
+
+  // JASKAR DRIVER Route (/driver or #/driver)
+  if (isDriverRoute || currentUser?.role === 'driver') {
+    const exitDriverRoute = () => {
+      setIsDriverRoute(false);
+      if (window.location.pathname === '/driver' || window.location.hash === '#/driver') {
+        window.history.replaceState(null, '', '/');
+      }
+    };
+    if (currentUser?.role === 'driver') {
+      return (
+        <>
+          <DriverDashboard
+            onBackToSite={exitDriverRoute}
+            onLogout={async () => {
+              await handleLogout();
+              exitDriverRoute();
+            }}
+            onToast={triggerToast}
+          />
+          {toast && (
+            <div role="status" className="toast-pill">
+              <CheckCircle2 size={15} color="#4ADE80" />
+              <span>{toast}</span>
+            </div>
+          )}
+        </>
+      );
+    }
+    return (
+      <DriverLoginPage
+        onBackToSite={exitDriverRoute}
+        onLoginSuccess={(user) => {
+          setCurrentUser(user);
+          refreshAppData({ preserveUser: true });
+          triggerToast(`Selamat datang di JASKAR Driver, ${user.display_name}!`);
+        }}
+      />
+    );
+  }
 
   // Hidden Admin Route (/admin or #/admin) — strictly protected
   if (isAdminRoute) {

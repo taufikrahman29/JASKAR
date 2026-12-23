@@ -16,6 +16,7 @@ class Order extends Model
         'latitude', 'longitude', 'accuracy', 'formatted_address', 'location_updated_at',
         'service_details_json', 'schedule_date', 'schedule_time', 'description',
         'notes', 'photo_url', 'status', 'admin_id', 'admin_name', 'admin_wa',
+        'assigned_driver_id', 'driver_status',
         'assigned_member_id', 'assigned_member_name', 'assigned_member_unit', 'assigned_member_phone',
         'vehicle_number', 'trip_note', 'internal_notes', 'payment_method', 'payment_status', 'quoted_price',
     ];
@@ -57,6 +58,16 @@ class Order extends Model
     public function assignments()
     {
         return $this->hasMany(OrderAssignment::class);
+    }
+
+    public function assignedDriver()
+    {
+        return $this->belongsTo(Driver::class, 'assigned_driver_id');
+    }
+
+    public function driverAssignments()
+    {
+        return $this->hasMany(DriverAssignment::class)->orderByDesc('id');
     }
 
     public function willingnessRequests()

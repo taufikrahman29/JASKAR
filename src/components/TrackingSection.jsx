@@ -66,6 +66,7 @@ function getFiveStageIndex(order) {
     case 'Mencari Anggota':
       return 1;
     case 'Driver Menuju Lokasi':
+    case 'Tiba di Lokasi Penjemputan':
     case 'Anggota Ditugaskan':
       return 2;
     case 'Dalam Perjalanan':

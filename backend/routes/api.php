@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AdminDriverController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DriverController;
 use App\Http\Controllers\Api\InboxController;
 use App\Http\Controllers\Api\MemberController;
 use App\Http\Controllers\Api\OrderController;
@@ -80,6 +82,16 @@ Route::middleware(['auth:sanctum', 'role:member'])->prefix('member')->group(func
     Route::patch('/payments/{id}/confirm-cash', [MemberController::class, 'confirmCash']);
 });
 
+// Driver Protected Routes (JASKAR DRIVER)
+Route::middleware(['auth:sanctum', 'role:driver'])->prefix('driver')->group(function () {
+    Route::get('/dashboard', [DriverController::class, 'dashboard']);
+    Route::patch('/status', [DriverController::class, 'updateStatus']);
+    Route::post('/location', [DriverController::class, 'updateLocation']);
+    Route::patch('/profile', [DriverController::class, 'updateProfile']);
+    Route::post('/assignments/{assignmentId}/respond', [DriverController::class, 'respondAssignment']);
+    Route::patch('/orders/{orderId}/trip-status', [DriverController::class, 'updateTripStatus']);
+});
+
 // Admin Protected Routes
 Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard']);
@@ -111,6 +123,14 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     Route::patch('/payment-config', [AdminController::class, 'updatePaymentConfig']);
     Route::patch('/whatsapp-config', [AdminController::class, 'updateWhatsappConfig']);
     Route::patch('/payments/{id}', [AdminController::class, 'verifyPayment']);
+
+    // JASKAR DRIVER Management & Assignment
+    Route::get('/drivers', [AdminDriverController::class, 'index']);
+    Route::post('/drivers', [AdminDriverController::class, 'store']);
+    Route::patch('/drivers/{id}', [AdminDriverController::class, 'update']);
+    Route::get('/drivers/{id}/history', [AdminDriverController::class, 'history']);
+    Route::get('/orders/{orderId}/driver-candidates', [AdminDriverController::class, 'candidates']);
+    Route::post('/orders/{orderId}/assign-driver', [AdminDriverController::class, 'assignDriver']);
     Route::patch('/ppob/{id}', [AdminController::class, 'updatePpob']);
     Route::patch('/custom-requests/{id}', [AdminController::class, 'updateCustomRequest']);
     Route::post('/backup', [AdminController::class, 'backup']);

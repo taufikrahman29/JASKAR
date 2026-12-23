@@ -193,12 +193,154 @@ class JaskarHelper
             'paymentMethod' => $order->payment_method ?: 'CASH',
             'paymentStatus' => $order->payment_status ?: 'Belum Memilih Pembayaran',
             'quotedPrice' => (int) $order->quoted_price,
+            'assignedDriverId' => $order->assigned_driver_id,
+            'driverStatus' => $order->driver_status ?? '',
+            'driverAssignment' => self::hydrateLatestDriverAssignment($order),
             'payment' => $payment ? $payment->toArray() : null,
             'createdAt' => $order->created_at?->toIso8601String(),
             'updatedAt' => $order->updated_at?->toIso8601String(),
             'history' => $history,
             'willingnessRequests' => $willingness,
             'review' => $review,
+        ];
+    }
+
+    public static function haversineMeters(float $lat1, float $lng1, float $lat2, float $lng2): int
+    {
+        $earthRadius = 6371000;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2))
+            * sin($dLng / 2) * sin($dLng / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        return (int) round($earthRadius * $c);
+    }
+
+    public static function formatDistanceLabel(?int $meters): string
+    {
+        if ($meters === null) {
+            return 'GPS belum tersedia';
+        }
+        if ($meters < 1000) {
+            return "{$meters} meter";
+        }
+        return number_format($meters / 1000, 1, '.', '') . ' km';
+    }
+
+    public static function expireStaleDriverAssignments(): void
+    {
+        try {
+            $stale = \App\Models\DriverAssignment::with(['order', 'driver'])
+                ->where('status', 'pending')
+                ->whereNotNull('expires_at')
+                ->where('expires_at', '<', now())
+                ->get();
+
+            foreach ($stale as $asg) {
+                $asg->update(['status' => 'expired', 'responded_at' => now()]);
+                if ($asg->order && !$asg->order->assigned_driver_id) {
+                    $asg->order->update(['driver_status' => 'Waktu Respon Driver Habis']);
+                    \App\Models\OrderStatusHistory::create([
+                        'order_id' => $asg->order->id,
+                        'status' => $asg->order->status,
+                        'note' => 'Penawaran ke driver ' . ($asg->driver?->full_name ?? '-') . ' melewati batas waktu.',
+                        'actor_name' => 'Sistem JASKAR',
+                        'created_at' => now(),
+                    ]);
+                    self::addNotification(
+                        "Driver Tidak Merespons ({$asg->order->ticket_code})",
+                        "Penawaran tugas ke " . ($asg->driver?->full_name ?? 'Driver') . " kedaluwarsa. Silakan pilih driver lain.",
+                        'pesanan',
+                        $asg->order->ticket_code
+                    );
+                }
+            }
+        } catch (\Throwable) {
+            // non-critical
+        }
+    }
+
+    public static function hydrateLatestDriverAssignment(Order $order): ?array
+    {
+        $latest = $order->driverAssignments()->with('driver')->first();
+        if (!$latest) {
+            return null;
+        }
+        return [
+            'id' => $latest->id,
+            'driverId' => $latest->driver_id,
+            'driverName' => $latest->driver?->full_name ?? '',
+            'driverWa' => $latest->driver?->wa_number ?? '',
+            'plateNumber' => $latest->driver?->plate_number ?? '',
+            'vehicleBrand' => $latest->driver?->vehicle_brand ?? '',
+            'vehicleType' => $latest->driver?->vehicle_type ?? '',
+            'mode' => $latest->assignment_mode,
+            'distanceMeters' => $latest->distance_meters,
+            'distanceLabel' => self::formatDistanceLabel($latest->distance_meters),
+            'estimatedFare' => (int) $latest->estimated_fare,
+            'status' => $latest->status,
+            'rejectionReason' => $latest->rejection_reason ?? '',
+            'offeredAt' => $latest->offered_at?->toIso8601String(),
+            'expiresAt' => $latest->expires_at?->toIso8601String(),
+            'respondedAt' => $latest->responded_at?->toIso8601String(),
+        ];
+    }
+
+    public static function hydrateDriver(\App\Models\Driver $driver, ?float $targetLat = null, ?float $targetLng = null): array
+    {
+        $driver->loadMissing(['user', 'latestLocation', 'currentOrder']);
+        $loc = $driver->latestLocation;
+        $hasGps = $loc !== null && $loc->latitude !== null && $loc->longitude !== null;
+        $distanceMeters = null;
+        if ($hasGps && $targetLat !== null && $targetLng !== null) {
+            $distanceMeters = self::haversineMeters((float) $loc->latitude, (float) $loc->longitude, $targetLat, $targetLng);
+        }
+
+        $reasons = [];
+        if (!$driver->is_active) $reasons[] = 'Akun nonaktif';
+        if (!$driver->is_online) $reasons[] = 'Driver offline';
+        if (!$hasGps) $reasons[] = 'GPS belum aktif';
+        if ($driver->current_order_id !== null) $reasons[] = 'Sedang menjalankan pesanan';
+        if (!$driver->is_willing) $reasons[] = 'Belum bersedia menerima order';
+
+        $completedAssignments = $driver->assignments()->where('status', 'completed')->get();
+        $completedCount = $completedAssignments->count();
+        $totalEarnings = (int) $completedAssignments->sum('estimated_fare');
+        $orderIds = $driver->assignments()->where('status', 'completed')->pluck('order_id');
+        $ratingAvg = $orderIds->isNotEmpty()
+            ? round((float) Review::whereIn('order_id', $orderIds)->avg('rating'), 2)
+            : 0.0;
+
+        return [
+            'id' => $driver->id,
+            'userId' => $driver->user_id,
+            'username' => $driver->user?->username ?? '',
+            'fullName' => $driver->full_name,
+            'waNumber' => $driver->wa_number,
+            'avatarUrl' => $driver->avatar_url ?? '',
+            'vehicleType' => $driver->vehicle_type,
+            'vehicleBrand' => $driver->vehicle_brand,
+            'plateNumber' => $driver->plate_number,
+            'isActive' => (bool) $driver->is_active,
+            'isOnline' => (bool) $driver->is_online,
+            'isWilling' => (bool) $driver->is_willing,
+            'currentOrderId' => $driver->current_order_id,
+            'currentOrderTicket' => $driver->currentOrder?->ticket_code ?? '',
+            'lastSeenAt' => $driver->last_seen_at?->toIso8601String(),
+            'latestLocation' => $hasGps ? [
+                'latitude' => (float) $loc->latitude,
+                'longitude' => (float) $loc->longitude,
+                'accuracy' => $loc->accuracy !== null ? (float) $loc->accuracy : null,
+                'recordedAt' => $loc->recorded_at?->toIso8601String(),
+            ] : null,
+            'distanceMeters' => $distanceMeters,
+            'distanceLabel' => self::formatDistanceLabel($distanceMeters),
+            'eligible' => count($reasons) === 0,
+            'ineligibleReason' => implode(', ', $reasons),
+            'completedTrips' => $completedCount,
+            'totalEarnings' => $totalEarnings,
+            'ratingAvg' => $ratingAvg,
         ];
     }
 

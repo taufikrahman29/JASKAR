@@ -4,6 +4,7 @@ import {
   Award,
   BarChart3,
   Bell,
+  Bike,
   Bot,
   Calendar,
   CheckCircle2,
@@ -44,6 +45,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import KarangTarunaLogo from './KarangTarunaLogo';
+import AdminDriversSection, { AdminOrderDriverAssignPanel } from './AdminDriversSection';
 import {
   ORDER_STATUS_FLOW,
   SERVICES,
@@ -72,6 +74,7 @@ const NAV_ITEMS = [
   { id: 'custom', label: 'Jasa Lainnya', shortLabel: 'Lainnya', icon: Sparkles },
   { id: 'payments', label: 'Pembayaran & Keuangan', shortLabel: 'Bayar', icon: QrCode },
   { id: 'pulsa', label: 'JASKAR PULSA', shortLabel: 'Pulsa', icon: Smartphone },
+  { id: 'drivers', label: 'Manajemen Driver', shortLabel: 'Driver', icon: Bike },
   { id: 'members', label: 'Anggota', shortLabel: 'Anggota', icon: Users },
   { id: 'reviews', label: 'Rating & Ulasan', shortLabel: 'Ulasan', icon: Star },
   { id: 'bot', label: 'Bot Asisten', shortLabel: 'Bot', icon: Bot },
@@ -1121,6 +1124,7 @@ export default function AdminPanel({
                 {nav === 'custom' && 'Sistem Jasa Lainnya (Konfirmasi Admin)'}
                 {nav === 'payments' && 'Pembayaran QRIS/CASH & Laporan Keuangan'}
                 {nav === 'pulsa' && 'Manajemen Transaksi JASKAR PULSA'}
+                {nav === 'drivers' && 'Manajemen Driver & Pemantauan GPS'}
                 {nav === 'members' && 'Database Anggota Karang Taruna'}
                 {nav === 'reviews' && 'Manajemen Rating, Kepuasan Layanan & Ulasan'}
                 {nav === 'bot' && 'Bot Asisten Operasional & Pengaturan Bot'}
@@ -2244,6 +2248,9 @@ export default function AdminPanel({
             )}
           </div>
         )}
+
+        {/* ================= DRIVERS MANAGEMENT ================= */}
+        {nav === 'drivers' && <AdminDriversSection onToast={onToast} />}
 
         {/* ================= MEMBERS MANAGEMENT ================= */}
         {nav === 'members' && (
@@ -4521,6 +4528,18 @@ export default function AdminPanel({
                     })}
                   </div>
                 )}
+              </section>
+
+              {/* JASKAR DRIVER Assignment (Mode 1 Nearest / Mode 2 Willing) */}
+              <section className="drawer-section">
+                <AdminOrderDriverAssignPanel
+                  order={activeOrder}
+                  onAssigned={() => {
+                    fetchDashboard();
+                    onDataChanged?.();
+                  }}
+                  onToast={onToast}
+                />
               </section>
 
               {/* Customer & Order Info */}

@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             ['name' => 'admin', 'label' => 'Admin', 'description' => 'Manajemen pesanan, layanan, anggota, pembayaran, dan ulasan'],
             ['name' => 'operator', 'label' => 'Operator', 'description' => 'Pemrosesan pesanan harian, PPOB, dan verifikasi dasar'],
             ['name' => 'member', 'label' => 'Anggota', 'description' => 'Petugas Karang Taruna pelaksana layanan lapangan'],
+            ['name' => 'driver', 'label' => 'JASKAR Driver', 'description' => 'Mitra pengemudi ojek JASA KARTA'],
             ['name' => 'customer', 'label' => 'Pelanggan', 'description' => 'Warga pengguna layanan JASA KARTA'],
         ];
 

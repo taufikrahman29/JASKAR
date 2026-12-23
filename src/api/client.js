@@ -285,4 +285,53 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ response, note }),
     }),
+
+  // JASKAR DRIVER (Mitra Pengemudi)
+  getDriverDashboard: () => request('/api/driver/dashboard'),
+  updateDriverStatus: (payload) =>
+    request('/api/driver/status', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  updateDriverLocation: (payload) =>
+    request('/api/driver/location', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateDriverProfile: (payload) =>
+    request('/api/driver/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  respondDriverAssignment: (assignmentId, action, reason = '') =>
+    request(`/api/driver/assignments/${assignmentId}/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ action, reason }),
+    }),
+  updateDriverTripStatus: (orderId, status) =>
+    request(`/api/driver/orders/${orderId}/trip-status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
+  // Admin Driver Management & Assignment
+  getAdminDrivers: () => request('/api/admin/drivers'),
+  createAdminDriver: (payload) =>
+    request('/api/admin/drivers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateAdminDriver: (id, payload) =>
+    request(`/api/admin/drivers/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  getAdminDriverHistory: (id) => request(`/api/admin/drivers/${id}/history`),
+  getOrderDriverCandidates: (orderId) =>
+    request(`/api/admin/orders/${orderId}/driver-candidates`),
+  assignDriverToOrder: (orderId, payload) =>
+    request(`/api/admin/orders/${orderId}/assign-driver`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };
